@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../domain/nudge_tier.dart';
 
@@ -81,15 +80,16 @@ class AntiGhostingNudgeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.attraRed.withValues(alpha: 0.30)),
+        border:
+            Border.all(color: context.colors.accent.withValues(alpha: 0.30)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(Icons.schedule_rounded,
-                  size: 18, color: AppColors.attraRed),
+              Icon(Icons.schedule_rounded,
+                  size: 18, color: context.colors.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(_title,
@@ -125,7 +125,7 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color bg = primary
-        ? AppColors.attraRed
+        ? context.colors.accent
         : (muted ? Colors.transparent : context.colors.surfaceHigh);
     final Color fg = primary
         ? Colors.white

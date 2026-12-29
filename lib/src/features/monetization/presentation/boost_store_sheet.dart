@@ -7,6 +7,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_buttons.dart';
 import '../../../widgets/attra_editorial.dart';
 import '../../auth/domain/app_user.dart';
@@ -378,15 +379,15 @@ class _BoostStoreBodyState extends State<_BoostStoreBody> {
                 gap: 12,
                 children: <Widget>[
                   _BalanceTile(
-                      icon: Icons.auto_awesome_rounded,
+                      piece: MercuryPiece.moneda,
                       label: 'Attras',
                       value: _attras),
                   _BalanceTile(
-                      icon: Icons.bolt_rounded,
+                      piece: MercuryPiece.rayo,
                       label: 'Boosts',
                       value: _boosts),
                   _BalanceTile(
-                      icon: Icons.swipe_rounded,
+                      piece: MercuryPiece.corazon,
                       label: 'Swipes',
                       value: _swipes),
                 ]),
@@ -425,7 +426,7 @@ class _BoostStoreBodyState extends State<_BoostStoreBody> {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: _boosts >= _costOf(BoostType.superboost)
                     ? context.colors.textMuted
-                    : AppColors.attraRed,
+                    : context.colors.accent,
               ),
             ),
             const SizedBox(height: 20),
@@ -635,8 +636,8 @@ class _BoostMetric extends StatelessWidget {
 
 class _BalanceTile extends StatelessWidget {
   const _BalanceTile(
-      {required this.icon, required this.label, required this.value});
-  final IconData icon;
+      {required this.piece, required this.label, required this.value});
+  final MercuryPiece piece;
   final String label;
   final int value;
 
@@ -651,7 +652,7 @@ class _BalanceTile extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          Icon(icon, color: AppColors.attraRed),
+          MercuryImage(piece, size: 52),
           const SizedBox(height: 6),
           Text('$value',
               style: TextStyle(
@@ -683,12 +684,13 @@ class _BuyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return Container(
+    return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: context.colors.surfaceHigh,
+      color: context.colors.surfaceHigh,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: context.colors.surfaceLine),
+        side: BorderSide(color: context.colors.surfaceLine),
       ),
       child: ListTile(
         onTap: onTap,
@@ -715,8 +717,8 @@ class _BuyRow extends StatelessWidget {
                       fontWeight: FontWeight.w800)),
               const SizedBox(width: 8),
             ],
-            const Icon(Icons.add_circle_outline_rounded,
-                color: AppColors.attraRed),
+            Icon(Icons.add_circle_outline_rounded,
+                color: context.colors.accent),
           ],
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_colors.dart';
+import '../../../theme/attra_colors.dart';
 import 'group_photo_picker.dart';
 
 /// Avatar de grupo: muestra la foto del grupo si existe, o un icono rojo tintado
@@ -26,7 +27,7 @@ class GroupAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final BorderRadius br = BorderRadius.circular(circle ? size / 2 : radius);
     if (photoUrl.isEmpty) {
-      return _fallback(br);
+      return _fallback(context, br);
     }
     // Preset bundled (asset:) → Image.asset. Si no, URL de Storage.
     if (isAssetPhoto(photoUrl)) {
@@ -37,7 +38,7 @@ class GroupAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _fallback(br),
+          errorBuilder: (_, __, ___) => _fallback(context, br),
         ),
       );
     }
@@ -53,18 +54,19 @@ class GroupAvatar extends StatelessWidget {
           height: size,
           color: AppColors.surfaceHigh,
         ),
-        errorWidget: (_, __, ___) => _fallback(br),
+        errorWidget: (_, __, ___) => _fallback(context, br),
       ),
     );
   }
 
-  Widget _fallback(BorderRadius br) => Container(
+  Widget _fallback(BuildContext context, BorderRadius br) => Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: AppColors.attraRed.withValues(alpha: 0.15),
+          color: context.colors.accent.withValues(alpha: 0.15),
           borderRadius: br,
         ),
-        child: Icon(fallbackIcon, color: AppColors.attraRed, size: size * 0.46),
+        child:
+            Icon(fallbackIcon, color: context.colors.accent, size: size * 0.46),
       );
 }

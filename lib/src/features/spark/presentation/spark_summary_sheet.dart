@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../widgets/attra_buttons.dart';
@@ -57,8 +56,8 @@ class _SparkSummaryBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             const SizedBox(height: 16),
-            const Icon(Icons.celebration_rounded,
-                color: AppColors.attraRed, size: 40),
+            Icon(Icons.celebration_rounded,
+                color: context.colors.accent, size: 40),
             const SizedBox(height: 8),
             Text('¡Habéis completado Attra Spark!',
                 textAlign: TextAlign.center,
@@ -72,6 +71,7 @@ class _SparkSummaryBody extends StatelessWidget {
             const SizedBox(height: 18),
             if (summary.coincidences.isNotEmpty)
               _section(
+                context,
                 theme,
                 icon: Icons.favorite_rounded,
                 title: 'Coincidencias',
@@ -79,12 +79,14 @@ class _SparkSummaryBody extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: summary.coincidences
-                      .map((String c) => _chip(context, c, AppColors.attraRed))
+                      .map((String c) =>
+                          _chip(context, c, context.colors.accent))
                       .toList(growable: false),
                 ),
               ),
             if (summary.funnyDifferences.isNotEmpty)
               _section(
+                context,
                 theme,
                 icon: Icons.sentiment_satisfied_rounded,
                 title: 'Diferencias con gracia',
@@ -101,6 +103,7 @@ class _SparkSummaryBody extends StatelessWidget {
               ),
             if (summary.suggestedQuestions.isNotEmpty)
               _section(
+                context,
                 theme,
                 icon: Icons.tips_and_updates_rounded,
                 title: 'Para empezar a hablar',
@@ -133,7 +136,7 @@ class _SparkSummaryBody extends StatelessWidget {
     );
   }
 
-  Widget _section(ThemeData theme,
+  Widget _section(BuildContext context, ThemeData theme,
       {required IconData icon, required String title, required Widget child}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -142,7 +145,7 @@ class _SparkSummaryBody extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(icon, size: 16, color: AppColors.attraRed),
+              Icon(icon, size: 16, color: context.colors.accent),
               const SizedBox(width: 6),
               Text(title,
                   style: theme.textTheme.titleSmall

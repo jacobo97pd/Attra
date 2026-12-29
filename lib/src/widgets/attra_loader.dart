@@ -1,10 +1,10 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme/attra_colors.dart';
+import 'attra_alive.dart';
+import 'attra_attraction.dart';
 
-/// Loader de marca: el logo ATTRA respirando con escala suave.
+/// Loader de marca: la Λ de Attra con sus gotas dando vueltas.
 /// Sustituye a los spinners genericos en procesos con espera real.
 ///
 /// Uso suelto:
@@ -20,12 +20,8 @@ import '../theme/attra_colors.dart';
 ///   message: 'Subiendo video...',
 /// );
 /// ```
-class AttraLogoLoader extends StatefulWidget {
-  const AttraLogoLoader({
-    super.key,
-    this.size = 72,
-    this.label,
-  });
+class AttraLogoLoader extends StatelessWidget {
+  const AttraLogoLoader({super.key, this.size = 72, this.label});
 
   /// Lado del logo en su tamano base.
   final double size;
@@ -34,82 +30,37 @@ class AttraLogoLoader extends StatefulWidget {
   final String? label;
 
   @override
-  State<AttraLogoLoader> createState() => _AttraLogoLoaderState();
-}
-
-class _AttraLogoLoaderState extends State<AttraLogoLoader>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1500),
-  );
-
-  bool _reduceMotion = false;
-
-  late final Animation<double> _breath = CurvedAnimation(
-    parent: _c,
-    curve: Curves.easeInOut,
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (_reduceMotion || !TickerMode.valuesOf(context).enabled) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: widget.label ?? 'Cargando',
-      liveRegion: true,
-      child: ExcludeSemantics(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            AnimatedBuilder(
-              animation: _breath,
-              builder: (BuildContext context, Widget? child) {
-                final double t = _reduceMotion ? 0.5 : _breath.value;
-                final double scale = lerpDouble(0.92, 1.08, t)!;
-                return Transform.scale(scale: scale, child: child);
-              },
-              child: Image.asset(
-                'assets/images/ATTRA.png',
-                height: widget.size,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
+  Widget build(BuildContext context) => Semantics(
+        label: label ?? 'Cargando',
+        liveRegion: true,
+        child: ExcludeSemantics(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              AttraAttraction(
+                scene: AttractionScene.brand,
+                waiting: true,
+                formsOnEntry: true,
+                height: size * 1.7,
               ),
-            ),
-            if (widget.label != null) ...<Widget>[
-              const SizedBox(height: 18),
-              Text(
-                widget.label!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  // El overlay siempre va sobre un fondo oscuro difuminado: texto
-                  // blanco de alto contraste (antes gris/tenue y difícil de leer).
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+              if (label != null) ...<Widget>[
+                const SizedBox(height: 18),
+                Text(
+                  label!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    // El overlay siempre va sobre un fondo oscuro difuminado:
+                    // texto blanco de alto contraste.
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// Capa a pantalla completa: oscurece el fondo.
@@ -121,16 +72,19 @@ class AttraLoadingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AbsorbPointer(
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.72)),
+    // Va en el Overlay raíz: sin Material, el texto saldría subrayado.
+    return Material(
+        type: MaterialType.transparency,
+        child: AbsorbPointer(
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.72)),
+              ),
+              Center(child: AttraLogoLoader(size: 76, label: message)),
+            ],
           ),
-          Center(child: AttraLogoLoader(size: 76, label: message)),
-        ],
-      ),
-    );
+        ));
   }
 }
 
@@ -140,54 +94,19 @@ class AttraLoadingOverlay extends StatelessWidget {
 /// una foto en el chat mientras se puede seguir escribiendo o mandando otra
 /// cosa. Antes esto era un `LinearProgressIndicator` suelto, la única subida
 /// de la app que no llevaba la marca: un hilo gris sin nombre ni logo, frente
-/// al logo respirando del resto de subidas. Mismo lenguaje visual que
-/// [AttraLogoLoader] (punto que respira) a escala de banner.
-class AttraInlineLoader extends StatefulWidget {
+/// al logo vivo del resto de subidas. Mismo lenguaje visual que
+/// [AttraLogoLoader] (gotas que se persiguen) a escala de banner.
+class AttraInlineLoader extends StatelessWidget {
   const AttraInlineLoader({super.key, required this.label});
 
   /// Qué se está enviando, por ejemplo "Enviando foto…".
   final String label;
 
   @override
-  State<AttraInlineLoader> createState() => _AttraInlineLoaderState();
-}
-
-class _AttraInlineLoaderState extends State<AttraInlineLoader>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
-
-  bool _reduceMotion = false;
-
-  late final Animation<double> _breath = CurvedAnimation(
-    parent: _c,
-    curve: Curves.easeInOut,
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (_reduceMotion || !TickerMode.valuesOf(context).enabled) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
-      label: widget.label,
+      label: label,
       liveRegion: true,
       child: ExcludeSemantics(
         child: ColoredBox(
@@ -199,28 +118,11 @@ class _AttraInlineLoaderState extends State<AttraInlineLoader>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                AnimatedBuilder(
-                  animation: _breath,
-                  builder: (BuildContext context, Widget? child) {
-                    final double t = _reduceMotion ? 0.5 : _breath.value;
-                    final double scale = lerpDouble(0.7, 1.0, t)!;
-                    return Transform.scale(
-                      scale: scale,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: context.colors.accent,
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                AttraSpinner(size: 18, color: context.colors.accent),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    widget.label,
+                    label,
                     style: TextStyle(
                       color: isDark ? Colors.white : context.colors.textPrimary,
                       fontSize: 13,

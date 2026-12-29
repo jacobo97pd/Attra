@@ -21,6 +21,7 @@ import '../../profile/presentation/intro_media_editor.dart';
 import '../../profile/presentation/profile_prompts_editor_screen.dart';
 import '../../profile/presentation/profile_strength_card.dart';
 import '../../profile/presentation/profile_view_screen.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Fila con icono + texto para el diálogo explicativo de Slow Dating.
 class _InfoRow extends StatelessWidget {
@@ -403,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_loading) {
       return const Scaffold(
         backgroundColor: Colors.transparent,
-        body: Center(child: CircularProgressIndicator()),
+        body: const Center(child: AttraWaiting()),
       );
     }
 
@@ -800,6 +801,10 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: _busy || remaining <= 0
                   ? null
                   : () => _uploadPhoto(ImageSource.gallery),
+              style: FilledButton.styleFrom(
+                backgroundColor: context.colors.surfaceHigh,
+                foregroundColor: context.colors.textPrimary,
+              ),
               icon: const Icon(Icons.photo_library_outlined, size: 20),
               label: const Text('Subir de galería'),
             ),
@@ -838,6 +843,10 @@ class _HomeScreenState extends State<HomeScreen> {
           width: double.infinity,
           child: FilledButton.icon(
             onPressed: _busy ? null : _openPromptsEditor,
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.surfaceHigh,
+              foregroundColor: context.colors.textPrimary,
+            ),
             icon: const Icon(Icons.add_comment_outlined, size: 18),
             label: const Text('Gestionar preguntas'),
           ),

@@ -122,13 +122,15 @@ class MatchJourneyCard extends StatelessWidget {
             height: 38,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: (journey.coolingDown ? AppColors.gold : AppColors.attraRed)
-                  .withValues(alpha: 0.16),
+              color:
+                  (journey.coolingDown ? AppColors.gold : context.colors.accent)
+                      .withValues(alpha: 0.16),
             ),
             child: Icon(cta.icon,
                 size: 19,
-                color:
-                    journey.coolingDown ? AppColors.gold : AppColors.attraRed),
+                color: journey.coolingDown
+                    ? AppColors.gold
+                    : context.colors.accent),
           ),
           const SizedBox(width: 12),
           Expanded(

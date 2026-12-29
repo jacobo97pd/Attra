@@ -316,9 +316,10 @@ class AppTheme {
         withColor(style, c.textPrimary).copyWith(
           fontFamily: 'Manrope',
           fontSize: size,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.5,
-          height: 1.2,
+          fontWeight: FontWeight.w700,
+          // En proporción al cuerpo: los titulares grandes, más apretados.
+          letterSpacing: size * -0.028,
+          height: size >= 32 ? 1.12 : 1.2,
         );
 
     return base.copyWith(

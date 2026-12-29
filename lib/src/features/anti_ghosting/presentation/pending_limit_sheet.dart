@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 
 /// Acción elegida en el [PendingLimitBottomSheet].
@@ -50,8 +49,8 @@ class PendingLimitBottomSheet extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: context.colors.surfaceHigh,
                   ),
-                  child: const Icon(Icons.forum_rounded,
-                      size: 30, color: AppColors.attraRed),
+                  child: Icon(Icons.forum_rounded,
+                      size: 30, color: context.colors.accent),
                 ),
               ),
               const SizedBox(height: 16),
@@ -106,14 +105,14 @@ class _PrimaryBtn extends StatelessWidget {
       height: 52,
       child: FilledButton(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.attraRed,
+          backgroundColor: context.colors.accent,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         onPressed: onTap,
         child: Text(label,
-            style: const TextStyle(
-                color: Colors.white,
+            style: TextStyle(
+                color: context.colors.onAccent,
                 fontSize: 15,
                 fontWeight: FontWeight.w700)),
       ),

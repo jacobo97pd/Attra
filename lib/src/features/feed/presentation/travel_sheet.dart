@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../widgets/attra_buttons.dart';
@@ -180,11 +179,12 @@ class _TravelSheetBodyState extends State<_TravelSheetBody> {
   /// sirve para apagar un viaje que ya estaba puesto.
   Widget _toggleTile(ThemeData theme, {required bool canTurnOn}) {
     final bool enabled = !_busy && (canTurnOn || _active);
-    return Container(
-      decoration: BoxDecoration(
-        color: context.colors.surfaceHigh,
+    return Material(
+      color: context.colors.surfaceHigh,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: context.colors.surfaceLine),
+        side: BorderSide(color: context.colors.surfaceLine),
       ),
       child: SwitchListTile(
         key: const ValueKey<String>('travel-toggle'),
@@ -221,8 +221,8 @@ class _TravelSheetBodyState extends State<_TravelSheetBody> {
             const SizedBox(height: 16),
             Row(
               children: <Widget>[
-                const Icon(Icons.travel_explore_rounded,
-                    color: AppColors.attraRed, size: 24),
+                Icon(Icons.travel_explore_rounded,
+                    color: context.colors.accent, size: 24),
                 const SizedBox(width: 10),
                 Text('Modo viajes',
                     style: theme.textTheme.titleLarge
@@ -312,7 +312,7 @@ class _UpsellWall extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          const Icon(Icons.public_rounded, size: 38, color: AppColors.attraRed),
+          Icon(Icons.public_rounded, size: 38, color: context.colors.accent),
           const SizedBox(height: 10),
           Text('El modo viajes es Plus y Pro',
               style: theme.textTheme.titleMedium

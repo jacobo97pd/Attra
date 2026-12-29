@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/attra_colors.dart';
 import 'attra_glass.dart';
+import 'attra_mercury.dart';
 
 /// The same destinations and state, presented with each platform's tab control.
 ///
@@ -76,19 +77,42 @@ class AttraDestinationBar extends StatelessWidget {
           ],
         ),
       );
-      return glass ? _GlassBarShell(child: bar) : bar;
+      return glass ? _shell(bar) : bar;
     }
-    final Widget bar = NavigationBar(
-      selectedIndex: selectedIndex,
-      onDestinationSelected: onDestinationSelected,
-      destinations: destinations,
-      backgroundColor: glass ? Colors.transparent : null,
-      surfaceTintColor: glass ? Colors.transparent : null,
-      elevation: glass ? 0 : null,
-      indicatorColor: glass ? Colors.white.withValues(alpha: 0.18) : null,
+    // Cuatro etiquetas no caben al 200 % en 320 px: se partían en dos líneas.
+    final Widget bar = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1,
+      child: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: onDestinationSelected,
+        destinations: destinations,
+        backgroundColor: glass ? Colors.transparent : null,
+        surfaceTintColor: glass ? Colors.transparent : null,
+        elevation: glass ? 0 : null,
+        // Con vidrio, la pestaña elegida la marca la gota que viaja por arriba.
+        indicatorColor: glass ? Colors.transparent : null,
+      ),
     );
-    return glass ? _GlassBarShell(child: bar) : bar;
+    return glass ? _shell(bar) : bar;
   }
+
+  Widget _shell(Widget bar) => _GlassBarShell(
+        child: Stack(
+          children: <Widget>[
+            bar,
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 2,
+              height: 7,
+              child: MercuryIndicator(
+                index: selectedIndex,
+                count: destinations.length,
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 /// Burbuja de vidrio flotante: el hueco que reserva el `Scaffold` para la
@@ -101,13 +125,37 @@ class _GlassBarShell extends StatelessWidget {
 
   final Widget child;
 
+  /// El vidrio está pensado para fondos oscuros: sobre el blanco del tema claro
+  /// solo ensuciaba de gris. Ahí la misma píldora es papel con sombra suave.
+  Widget _surface(BuildContext context, {required Widget child}) {
+    final BorderRadius radius = BorderRadius.circular(28);
+    if (Theme.of(context).brightness == Brightness.dark) {
+      return AttraGlassSurface(borderRadius: radius, child: child);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: radius,
+        border: Border.all(color: context.colors.surfaceLine),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
           16, 8, 16, 8 + MediaQuery.viewPaddingOf(context).bottom),
-      child: AttraGlassSurface(
-        borderRadius: BorderRadius.circular(28),
+      child: _surface(
+        context,
         // El margen de abajo de este `Padding` YA cubre el indicador de
         // inicio/zona segura: si la barra de dentro también lo descontara,
         // el hueco se duplicaría y el contenido de los iconos quedaría más

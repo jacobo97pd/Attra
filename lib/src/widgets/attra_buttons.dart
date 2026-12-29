@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
 import '../theme/attra_colors.dart';
 import '../theme/app_spacing.dart';
+import 'attra_alive.dart';
 import 'attra_glass.dart';
+import 'attra_mercury.dart';
 import 'attra_motion.dart';
 
-/// Acción principal con estados Material, altura flexible y superficie tonal.
+/// Acción principal con estados Material y altura flexible.
+///
+/// En oscuro es una cápsula de mercurio con tinta encima (champagne si la
+/// acción es de Plus). En claro, con alto contraste o desactivada, es sólida.
 class AttraPrimaryButton extends StatelessWidget {
   const AttraPrimaryButton({
     super.key,
@@ -32,14 +38,24 @@ class AttraPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool enabled = onPressed != null && !loading;
+    final bool plus = gradient == AppColors.plus;
+    final bool metal = enabled &&
+        (gradient == null || plus) &&
+        Theme.of(context).brightness == Brightness.dark &&
+        !MediaQuery.highContrastOf(context);
     final Color fg = foregroundColor ??
-        (gradient == null ? context.colors.onAccent : Colors.white);
+        (metal || plus
+            ? AppColors.brandInk
+            : gradient == null
+                ? context.colors.onAccent
+                : Colors.white);
     final BorderRadius radius = BorderRadius.circular(AppSpacing.radiusPill);
     final Widget button = FilledButton(
       onPressed: enabled ? onPressed : null,
       style: FilledButton.styleFrom(
-        backgroundColor:
-            gradient == null ? context.colors.accent : Colors.transparent,
+        backgroundColor: gradient == null && !metal
+            ? context.colors.accent
+            : Colors.transparent,
         foregroundColor: fg,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.xl,
@@ -59,10 +75,7 @@ class AttraPrimaryButton extends StatelessWidget {
                   : SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: context.colors.textMuted,
-                      ),
+                      child: AttraSpinner(color: context.colors.textMuted),
                     ),
             )
           else if (icon != null) ...<Widget>[
@@ -80,15 +93,20 @@ class AttraPrimaryButton extends StatelessWidget {
           enabled: enabled,
           child: SizedBox(
             width: expand ? double.infinity : null,
-            child: gradient == null || !enabled
-                ? button
-                : DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: gradient!.first,
-                      borderRadius: radius,
-                    ),
+            child: metal
+                ? MercuryCapsule(
+                    tone: plus ? MercuryTone.champagne : MercuryTone.pearl,
                     child: button,
-                  ),
+                  )
+                : gradient == null || !enabled
+                    ? button
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: gradient!.first,
+                          borderRadius: radius,
+                        ),
+                        child: button,
+                      ),
           )),
     );
   }

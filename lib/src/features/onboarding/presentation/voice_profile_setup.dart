@@ -19,6 +19,7 @@ import '../../profile/domain/profile_prompt.dart';
 import '../data/voice_recording_cleanup.dart';
 import '../data/voice_profile_service.dart';
 import '../domain/voice_profile_suggestion.dart';
+import '../../../widgets/attra_alive.dart';
 
 typedef VoiceProfileGenerator = Future<VoiceProfileSuggestion> Function({
   required Uint8List bytes,
@@ -964,7 +965,7 @@ class _VoiceProfileSetupState extends State<VoiceProfileSetup>
                     const SizedBox(
                       width: 58,
                       height: 58,
-                      child: CircularProgressIndicator(strokeWidth: 3),
+                      child: AttraSpinner(),
                     ),
                     const SizedBox(height: 30),
                     Text(

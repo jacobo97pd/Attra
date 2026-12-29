@@ -7,12 +7,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:video_compress/video_compress.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../widgets/attra_loader.dart';
 import '../domain/intro_media.dart';
 import 'intro_media_view.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Parámetros de subida que el editor entrega al exterior.
 typedef IntroUpload = Future<void> Function({
@@ -295,8 +295,8 @@ class _IntroMediaEditorState extends State<IntroMediaEditor> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(Icons.auto_awesome_motion_rounded,
-                  size: 18, color: AppColors.attraRed),
+              Icon(Icons.auto_awesome_motion_rounded,
+                  size: 18, color: context.colors.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('Audio y vídeo de presentación',
@@ -311,10 +311,10 @@ class _IntroMediaEditorState extends State<IntroMediaEditor> {
                   ?.copyWith(color: context.colors.textSecondary)),
           const SizedBox(height: 16),
           if (_loading)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.all(12),
-                child: CircularProgressIndicator(color: AppColors.attraRed),
+                padding: const EdgeInsets.all(12),
+                child: AttraSpinner(color: context.colors.accent),
               ),
             )
           else ...<Widget>[
@@ -332,13 +332,14 @@ class _IntroMediaEditorState extends State<IntroMediaEditor> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.attraRed.withValues(alpha: 0.10),
+          color: context.colors.accent.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-          border: Border.all(color: AppColors.attraRed.withValues(alpha: 0.4)),
+          border:
+              Border.all(color: context.colors.accent.withValues(alpha: 0.4)),
         ),
         child: Row(
           children: <Widget>[
-            const Icon(Icons.fiber_manual_record, color: AppColors.attraRed),
+            Icon(Icons.fiber_manual_record, color: context.colors.accent),
             const SizedBox(width: 10),
             Text('Grabando  ${_fmt(_recordElapsed)}',
                 style: TextStyle(
@@ -354,8 +355,8 @@ class _IntroMediaEditorState extends State<IntroMediaEditor> {
             IconButton(
               tooltip: 'Listo',
               onPressed: _stopAndUploadAudio,
-              icon: const Icon(Icons.check_circle_rounded,
-                  color: AppColors.attraRed, size: 30),
+              icon: Icon(Icons.check_circle_rounded,
+                  color: context.colors.accent, size: 30),
             ),
           ],
         ),
@@ -375,7 +376,8 @@ class _IntroMediaEditorState extends State<IntroMediaEditor> {
               onPressed: _busy ? null : _deleteAudio,
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
               label: const Text('Eliminar audio'),
-              style: TextButton.styleFrom(foregroundColor: AppColors.coral),
+              style:
+                  TextButton.styleFrom(foregroundColor: context.colors.accent),
             ),
           ),
         ],
@@ -404,7 +406,8 @@ class _IntroMediaEditorState extends State<IntroMediaEditor> {
               onPressed: _busy ? null : _deleteVideo,
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
               label: const Text('Eliminar vídeo'),
-              style: TextButton.styleFrom(foregroundColor: AppColors.coral),
+              style:
+                  TextButton.styleFrom(foregroundColor: context.colors.accent),
             ),
           ),
         ],
@@ -417,11 +420,10 @@ class _IntroMediaEditorState extends State<IntroMediaEditor> {
       subtitle: 'Desde tu galería · hasta ${IntroMediaEditor.maxVideoSeconds}s',
       onTap: _busy ? null : _pickAndUploadVideo,
       trailing: _busy
-          ? const SizedBox(
+          ? SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2.2, color: AppColors.attraRed),
+              child: AttraSpinner(color: context.colors.accent),
             )
           : null,
     );
@@ -461,9 +463,9 @@ class _AddTile extends StatelessWidget {
                 height: 42,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.attraRed.withValues(alpha: 0.14),
+                  color: context.colors.accent.withValues(alpha: 0.14),
                 ),
-                child: Icon(icon, color: AppColors.attraRed),
+                child: Icon(icon, color: context.colors.accent),
               ),
               const SizedBox(width: 12),
               Expanded(

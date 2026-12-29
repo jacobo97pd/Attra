@@ -156,7 +156,7 @@ class HomeLandingScreen extends StatelessWidget {
             )),
         if (city.trim().isNotEmpty) ...<Widget>[
           const SizedBox(width: 12),
-          const Icon(Icons.place, size: 16, color: AppColors.attraRed),
+          Icon(Icons.place, size: 16, color: context.colors.accent),
           const SizedBox(width: 3),
           Text(city,
               style: const TextStyle(
@@ -207,7 +207,7 @@ class _CategoryChip extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                Icon(icon, size: 18, color: AppColors.attraRed),
+                Icon(icon, size: 18, color: context.colors.accent),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(label,
@@ -248,20 +248,21 @@ class _SectionLabel extends StatelessWidget {
             )),
         if (sparkle) ...<Widget>[
           const SizedBox(width: 6),
-          const Icon(Icons.auto_awesome, size: 13, color: AppColors.attraRed),
+          Icon(Icons.auto_awesome, size: 13, color: context.colors.accent),
         ],
         const Spacer(),
         if (onSeeAll != null)
           GestureDetector(
             onTap: onSeeAll,
-            child: const Row(
+            child: Row(
               children: <Widget>[
                 Text('Ver todos',
                     style: TextStyle(
-                        color: AppColors.attraRed,
+                        color: context.colors.accent,
                         fontSize: 13,
                         fontWeight: FontWeight.w600)),
-                Icon(Icons.chevron_right, size: 18, color: AppColors.attraRed),
+                Icon(Icons.chevron_right,
+                    size: 18, color: context.colors.accent),
               ],
             ),
           ),
@@ -425,10 +426,10 @@ class _IconSquare extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.attraRed.withValues(alpha: 0.16),
+        color: context.colors.accent.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Icon(icon, color: AppColors.attraRed, size: size * 0.5),
+      child: Icon(icon, color: context.colors.accent, size: size * 0.5),
     );
   }
 }
@@ -471,12 +472,12 @@ class _AvatarStack extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.attraRed,
+                  color: context.colors.accent,
                   border: Border.all(color: AppColors.surface, width: 2),
                 ),
                 child: Text('+$extra',
-                    style: const TextStyle(
-                        color: Colors.white,
+                    style: TextStyle(
+                        color: context.colors.onAccent,
                         fontSize: 11,
                         fontWeight: FontWeight.w700)),
               ),
@@ -534,11 +535,11 @@ class _OutlineButton extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.attraRed, width: 1.4),
+            border: Border.all(color: context.colors.accent, width: 1.4),
           ),
           child: Text(label,
-              style: const TextStyle(
-                  color: AppColors.attraRed,
+              style: TextStyle(
+                  color: context.colors.accent,
                   fontSize: 15,
                   fontWeight: FontWeight.w700)),
         ),
@@ -751,12 +752,12 @@ class _PlanImageCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: <Widget>[
-                          const Icon(Icons.group_outlined,
-                              size: 14, color: AppColors.attraRed),
+                          Icon(Icons.group_outlined,
+                              size: 14, color: context.colors.accent),
                           const SizedBox(width: 4),
                           Text(free > 0 ? '$free plazas' : 'Completo',
-                              style: const TextStyle(
-                                  color: AppColors.attraRed,
+                              style: TextStyle(
+                                  color: context.colors.accent,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600)),
                         ],

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:geolocator/geolocator.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_buttons.dart';
 import '../../../widgets/attra_glass.dart';
 import '../../../widgets/attra_motion.dart';
@@ -68,6 +70,7 @@ import '../../geo/domain/travel_destination_resolver.dart';
 import 'feed_top_bar.dart';
 import 'filters_screen.dart';
 import 'quick_filter_sheet.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Feed de descubrimiento. Cada tarjeta es un perfil con scroll vertical
 /// (todas las fotos + datos, estilo Hinge) y swipe horizontal para
@@ -2777,35 +2780,34 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
         return const SizedBox.shrink();
     }
     return Material(
-      color: AppColors.attraRed.withValues(alpha: 0.12),
+      color: context.colors.accent.withValues(alpha: 0.12),
       child: InkWell(
         onTap: _locationRefreshing ? null : _onLocationNoticeTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 16, color: AppColors.attraRed),
+              Icon(icon, size: 16, color: context.colors.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   message,
-                  style: const TextStyle(
-                      color: AppColors.attraRed,
+                  style: TextStyle(
+                      color: context.colors.accent,
                       fontWeight: FontWeight.w700,
                       fontSize: 13),
                 ),
               ),
               if (_locationRefreshing)
-                const SizedBox(
+                SizedBox(
                   width: 14,
                   height: 14,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: AppColors.attraRed),
+                  child: AttraSpinner(color: context.colors.accent),
                 )
               else
                 Text(action,
-                    style: const TextStyle(
-                        color: AppColors.attraRed,
+                    style: TextStyle(
+                        color: context.colors.accent,
                         fontWeight: FontWeight.w700,
                         fontSize: 12)),
             ],
@@ -2944,28 +2946,28 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   Widget _travelBanner() {
     final String label = widget.user?.travelLabel ?? '';
     return Material(
-      color: AppColors.attraRed.withValues(alpha: 0.12),
+      color: context.colors.accent.withValues(alpha: 0.12),
       child: InkWell(
         onTap: widget.onOpenTravel,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: <Widget>[
-              const Icon(Icons.flight_takeoff_rounded,
-                  size: 16, color: AppColors.attraRed),
+              Icon(Icons.flight_takeoff_rounded,
+                  size: 16, color: context.colors.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   label.isEmpty ? 'Estás de viaje' : 'De viaje en $label',
-                  style: const TextStyle(
-                      color: AppColors.attraRed,
+                  style: TextStyle(
+                      color: context.colors.accent,
                       fontWeight: FontWeight.w700,
                       fontSize: 13),
                 ),
               ),
-              const Text('Cambiar',
+              Text('Cambiar',
                   style: TextStyle(
-                      color: AppColors.attraRed,
+                      color: context.colors.accent,
                       fontWeight: FontWeight.w700,
                       fontSize: 12)),
             ],
@@ -3424,6 +3426,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     if (_secondRound) {
       return AttraEmptyState(
         icon: Icons.refresh_rounded,
+        piece: MercuryPiece.atraccion,
         title: 'Fin de la segunda vuelta',
         message:
             'Ya has revisado a quienes pasaste. Vuelve al feed normal para descubrir gente nueva.',
@@ -3452,6 +3455,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
       }
       return AttraEmptyState(
         icon: Icons.auto_stories_outlined,
+        piece: MercuryPiece.charla,
         title: 'Nadie está contando nada ahora mismo',
         message: wallMessage,
         actionLabel: 'Recargar',
@@ -3473,6 +3477,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     }
     return AttraEmptyState(
       icon: Icons.search_off,
+      piece: MercuryPiece.atraccion,
       title: 'No hay más personas por el momento',
       message:
           'Cuando entren nuevos perfiles compatibles aparecerán aquí. No volverás a ver a quien ya likeaste o pasaste.',
@@ -3675,7 +3680,10 @@ class _SwipeCardState extends State<_SwipeCard>
     // Mientras se deshace un gesto la tarjeta no acepta otro: la marcha atrás
     // está a punto de recolocar el muro y el like caería sobre quien no es.
     if (_checkingLike || widget.rewinding) return;
+    final bool counted = _dx.abs() > _threshold;
     _dx += d.delta.dx;
+    // Un toque al cruzar: a partir de aquí, soltar ya cuenta.
+    if (!counted && _dx.abs() > _threshold) HapticFeedback.selectionClick();
     _dragRevision.value++;
   }
 
@@ -3761,8 +3769,7 @@ class _SwipeCardState extends State<_SwipeCard>
             final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
             final double visualDx = reduceMotion ? 0 : _dx;
             final double angle = (visualDx / _cardWidth) * 0.25;
-            final double likeOpacity = (visualDx / _threshold).clamp(0.0, 1.0);
-            final double nopeOpacity = (-visualDx / _threshold).clamp(0.0, 1.0);
+            final double pull = visualDx / _threshold;
             final bool canPass = !widget.rewinding &&
                 !widget.pendingSend &&
                 !_checkingLike &&
@@ -3811,22 +3818,12 @@ class _SwipeCardState extends State<_SwipeCard>
                       Positioned(
                         top: 24,
                         left: 20,
-                        child: _SwipeStamp(
-                          progress: likeOpacity,
-                          icon: Icons.check_rounded,
-                          color: context.colors.accent,
-                          semanticLabel: 'Me interesa',
-                        ),
+                        child: AttraSwipeSign(pull: pull.clamp(0, 1)),
                       ),
                       Positioned(
                         top: 24,
                         right: 20,
-                        child: _SwipeStamp(
-                          progress: nopeOpacity,
-                          icon: Icons.close_rounded,
-                          color: context.colors.textSecondary,
-                          semanticLabel: 'Paso',
-                        ),
+                        child: AttraSwipeSign(pull: pull.clamp(-1, 0)),
                       ),
                     ],
                   ),
@@ -3891,8 +3888,7 @@ class _RewindCardButton extends StatelessWidget {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
+                  child: AttraSpinner(color: Colors.white),
                 )
               : Icon(Icons.replay_rounded, color: color, size: 22),
         ),
@@ -4484,58 +4480,6 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
-/// Señal de swipe: un check o una X en un disco de vidrio.
-///
-/// Antes eran dos cajas con las palabras "LIKE" y "NOPE": lenguaje de otra app,
-/// en inglés dentro de una app en español, y con el peso visual de un sello
-/// gigante. Un icono se lee al instante, no necesita traducción y deja
-/// respirar la foto, que es lo que el usuario está mirando.
-///
-/// La señal CRECE y se opaca con el arrastre ([progress] 0..1) en vez de solo
-/// aparecer: así el gesto tiene respuesta continua y se nota cuánto falta para
-/// que cuente.
-class _SwipeStamp extends StatelessWidget {
-  const _SwipeStamp({
-    required this.progress,
-    required this.icon,
-    required this.color,
-    required this.semanticLabel,
-  });
-
-  final double progress;
-  final IconData icon;
-  final Color color;
-  final String semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final double t = progress.clamp(0.0, 1.0);
-    if (t <= 0.01) return const SizedBox.shrink();
-    // De 0.82 a 1.0: el disco "entra" con el gesto sin dar un salto brusco.
-    final double scale = 0.82 + (0.18 * t);
-
-    return Opacity(
-      opacity: t,
-      child: Transform.scale(
-        scale: scale,
-        child: Semantics(
-          label: semanticLabel,
-          child: Container(
-            width: 74,
-            height: 74,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: context.colors.bg.withValues(alpha: 0.42),
-              border: Border.all(color: color, width: 2.5),
-            ),
-            child: Icon(icon, color: color, size: 40),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _PhotoFallback extends StatelessWidget {
   const _PhotoFallback({required this.name});
 
@@ -4590,7 +4534,9 @@ class _FeedEndState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 32, color: context.colors.textSecondary),
+            const MercuryArrival(
+              child: MercuryImage(MercuryPiece.atraccion, size: 176),
+            ),
             const SizedBox(height: 18),
             Text(title,
                 style: theme.textTheme.titleLarge, textAlign: TextAlign.center),

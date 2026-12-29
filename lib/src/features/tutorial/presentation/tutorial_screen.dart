@@ -1,55 +1,49 @@
 import 'package:flutter/material.dart';
-import '../../../widgets/attra_motion.dart';
 
-import '../../../theme/app_colors.dart';
+import '../../../widgets/attra_buttons.dart';
+import '../../../widgets/attra_mercury.dart';
+import '../../../widgets/attra_motion.dart';
 import '../../../theme/attra_colors.dart';
 
 class _TutorialPage {
   const _TutorialPage({
-    required this.icon,
+    required this.piece,
     required this.title,
     required this.body,
-    this.accent = AppColors.attraRed,
-    this.isWelcome = false,
   });
 
-  final IconData icon;
+  final MercuryPiece piece;
   final String title;
   final String body;
-  final Color accent;
-  final bool isWelcome;
 }
 
 const List<_TutorialPage> _pages = <_TutorialPage>[
   _TutorialPage(
-    icon: Icons.favorite_rounded,
+    piece: MercuryPiece.marca,
     title: 'Bienvenido a Attra',
     body:
         'Conoce personas con intención, rompe el hielo con naturalidad y lleva '
         'la conexión a la vida real cuando te apetezca.',
-    isWelcome: true,
   ),
   _TutorialPage(
-    icon: Icons.explore_rounded,
+    piece: MercuryPiece.atraccion,
     title: 'Descubre a tu manera',
     body:
         'Explora perfiles compatibles, revisa quién te ha dado like y elige si '
         'buscas citas, amistad o ambas. Puedes cambiarlo cuando quieras.',
   ),
   _TutorialPage(
-    icon: Icons.forum_rounded,
+    piece: MercuryPiece.charla,
     title: 'Conecta de verdad',
     body: 'Un like puede abrir una conversación. Los prompts, el audio y '
         '«Proponer un plan» te ayudan a pasar del match a algo que apetezca de '
         'verdad.',
-    accent: AppColors.success,
   ),
   _TutorialPage(
-    icon: Icons.shield_rounded,
+    piece: MercuryPiece.escudo,
     title: 'Tú tienes el control',
     body: 'Decide qué muestras, bloquea o reporta cuando lo necesites y usa '
         'SafeDate al quedar. Tu ubicación nunca se comparte automáticamente.',
-    accent: AppColors.nightBlue,
   ),
 ];
 
@@ -149,7 +143,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                       height: 7,
                       decoration: BoxDecoration(
                         color: i == _index
-                            ? AppColors.attraRed
+                            ? context.colors.accent
                             : context.colors.surfaceLine,
                         borderRadius: BorderRadius.circular(99),
                       ),
@@ -159,31 +153,9 @@ class _TutorialScreenState extends State<TutorialScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 52),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
-                    ),
-                    backgroundColor: AppColors.attraRed,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  onPressed: _next,
-                  child: Text(
-                    _isLast ? 'Entrar en Attra' : 'Continuar',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+              child: AttraPrimaryButton(
+                label: _isLast ? 'Entrar en Attra' : 'Continuar',
+                onPressed: _next,
               ),
             ),
           ],
@@ -224,20 +196,10 @@ class _TutorialPageView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                ExcludeSemantics(
-                  child: Container(
-                    width: 112,
-                    height: 80,
-                    alignment: Alignment.center,
-                    child: page.isWelcome
-                        ? Image.asset(
-                            'assets/images/ATTRA.png',
-                            height: 48,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
-                          )
-                        : Icon(page.icon,
-                            size: 40, color: context.colors.textSecondary),
+                MercuryArrival(
+                  child: MercuryImage(
+                    page.piece,
+                    size: (constraints.maxHeight * 0.42).clamp(120, 260),
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -246,10 +208,7 @@ class _TutorialPageView extends StatelessWidget {
                   child: Text(
                     page.title,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: context.colors.textPrimary,
-                    ),
+                    style: theme.textTheme.headlineMedium,
                   ),
                 ),
                 const SizedBox(height: 14),

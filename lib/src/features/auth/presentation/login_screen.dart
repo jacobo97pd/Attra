@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../widgets/attra_attraction.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_motion.dart';
 
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/legal_links_row.dart';
 import 'login_video_background.dart';
+import '../../../widgets/attra_alive.dart';
 
 const Color _loginPaper = AppColors.surface;
 const Color _loginSurface = AppColors.surfaceHigh;
@@ -69,6 +72,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _termsAccepted = false;
   bool _termsWarning = false;
 
+  /// Cada aviso o fallo nuevo: la pieza de arriba reacciona a él.
+  int _failures = 0;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +89,21 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void didUpdateWidget(covariant LoginScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.errorMessage != null &&
+        (oldWidget.isLoading || oldWidget.errorMessage == null) &&
+        !widget.isLoading) {
+      _failures++;
+      HapticFeedback.mediumImpact();
+      if (_stage == _LoginStage.code) {
+        // Código rechazado: queda seleccionado, así el siguiente lo sustituye.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _focusSms();
+          _smsCodeController.selection = TextSelection(
+              baseOffset: 0, extentOffset: _smsCodeController.text.length);
+        });
+      }
+    }
     if (_termsAccepted && widget.phoneCodeSent && !oldWidget.phoneCodeSent) {
       setState(() {
         _stage = _LoginStage.code;
@@ -148,6 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _stage = _LoginStage.methods;
         _termsWarning = true;
+        _failures++;
         _validationMessage = 'Para continuar, acepta las Condiciones de uso '
             'y el EULA, y lee la Política de privacidad.';
       });
@@ -216,6 +238,11 @@ class _LoginScreenState extends State<LoginScreen> {
     _guardTerms(() => widget.onSendPhoneCode(_fullPhoneNumber));
   }
 
+  /// Con las seis cifras puestas no hace falta pulsar nada más.
+  void _onCodeChanged(String code) {
+    if (code.length == 6) _verifyCode();
+  }
+
   void _verifyCode() {
     if (widget.isLoading) return;
     final String code = _smsCodeController.text.trim();
@@ -235,95 +262,104 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final bool showApple =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final EdgeInsets safe = MediaQuery.paddingOf(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: AppColors.black,
+        systemNavigationBarColor: _loginPaper,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
         backgroundColor: AppColors.black,
         resizeToAvoidBottomInset: true,
         body: LoginVideoBackground(
-          child: SafeArea(
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final double verticalPadding = 24 + (bottomInset > 0 ? 18 : 28);
-                return SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    24,
-                    24,
-                    bottomInset > 0 ? 18 : 28,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight:
-                          math.max(0, constraints.maxHeight - verticalPadding),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) =>
+                SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    SizedBox(height: safe.top),
+                    // La pieza se queda; lo que cambia es la hoja.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: _buildScene(box.maxHeight),
                     ),
-                    child: IntrinsicHeight(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 440),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: <Widget>[
-                              const Align(
-                                alignment: Alignment.center,
-                                child: _AttraWordmark(),
-                              ),
-                              const SizedBox(height: 24),
-                              AnimatedSwitcher(
-                                layoutBuilder: AttraMotion.switcherLayout,
-                                duration:
-                                    MediaQuery.disableAnimationsOf(context)
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 220),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeInCubic,
-                                transitionBuilder: (
-                                  Widget child,
-                                  Animation<double> animation,
-                                ) {
-                                  final Animation<Offset> slide = Tween<Offset>(
-                                    begin: const Offset(0.025, 0),
-                                    end: Offset.zero,
-                                  ).animate(animation);
-                                  return FadeTransition(
-                                    opacity: animation,
-                                    child:
-                                        MediaQuery.disableAnimationsOf(context)
-                                            ? child
-                                            : SlideTransition(
-                                                position: slide,
-                                                child: child,
-                                              ),
-                                  );
-                                },
-                                child: switch (_stage) {
-                                  _LoginStage.methods =>
-                                    _buildMethods(showApple),
-                                  _LoginStage.phone => _buildPhoneEntry(),
-                                  _LoginStage.code => _buildCodeEntry(),
-                                },
-                              ),
-                            ],
+                    _LoginSheet(
+                      wide: box.maxWidth > 520,
+                      child: AnimatedSwitcher(
+                        layoutBuilder: AttraMotion.switcherLayout,
+                        duration: AttraMotion.durationOf(
+                            context, const Duration(milliseconds: 240)),
+                        switchInCurve: AttraMotion.enter,
+                        switchOutCurve: const Interval(0.5, 1),
+                        transitionBuilder:
+                            (Widget child, Animation<double> animation) =>
+                                FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.03),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
                           ),
                         ),
+                        child: switch (_stage) {
+                          _LoginStage.methods => _buildMethods(showApple),
+                          _LoginStage.phone => _buildPhoneEntry(),
+                          _LoginStage.code => _buildCodeEntry(),
+                        },
                       ),
                     ),
-                  ),
-                );
-              },
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// La marca, el número y el código son el mismo metal en tres momentos.
+  Widget _buildScene(double available) {
+    final int digits =
+        _phoneController.text.replaceAll(RegExp(r'\D'), '').length;
+    final (AttractionScene scene, double progress) = switch (_stage) {
+      _LoginStage.methods => (
+          AttractionScene.brand,
+          _termsAccepted ? 1.0 : 0.0
+        ),
+      _LoginStage.phone => (
+          AttractionScene.approach,
+          math.min(1, digits / 9).toDouble()
+        ),
+      _LoginStage.code => (
+          AttractionScene.gather,
+          _smsCodeController.text.length / 6
+        ),
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        AttraAttraction(
+          scene: scene,
+          progress: progress,
+          waiting: widget.isLoading,
+          failures: _failures,
+          height: (available * 0.21).clamp(84, 190).toDouble(),
+        ),
+        _Resize(
+          child: _stage == _LoginStage.methods
+              ? const _AttraWordmark()
+              : const SizedBox(width: 120),
+        ),
+      ],
     );
   }
 
@@ -333,29 +369,26 @@ class _LoginScreenState extends State<LoginScreen> {
       key: const ValueKey<String>('login-methods'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SizedBox(height: 24),
         Text(
           'Menos ruido.\nMás conexión.',
           style: theme.textTheme.displaySmall?.copyWith(
             color: Colors.white,
-            fontSize: 32,
-            height: 1.12,
+            fontSize: 30,
+            height: 1.1,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 10),
         Text(
           'Conoce personas con intención y deja que la conversación haga el resto.',
           style: theme.textTheme.bodyLarge?.copyWith(
             color: Colors.white.withValues(alpha: 0.82),
-            fontSize: 17,
-            height: 1.45,
+            fontSize: 16,
+            height: 1.4,
           ),
         ),
-        // El gate del EULA ocupa el espacio que antes era aire, para que los
-        // botones de acceso sigan cayendo en la misma zona de la pantalla.
-        const SizedBox(height: 32),
+        const SizedBox(height: 20),
         // Guideline 1.2: la aceptacion del EULA se presenta ANTES de cualquier
         // metodo de registro/acceso y bloquea todos ellos hasta marcarla.
         _TermsGate(
@@ -428,75 +461,61 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 14),
           _LoginError(message: _visibleError!),
         ],
-        const SizedBox(height: 12),
       ],
     );
   }
 
   Widget _buildPhoneEntry() {
     final ThemeData theme = Theme.of(context);
-    final MediaQueryData media = MediaQuery.of(context);
-    final double panelGap = media.viewInsets.bottom > 0
-        ? 24
-        : math.max(24, media.size.height - 540);
     return Column(
       key: const ValueKey<String>('login-phone'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SizedBox(height: panelGap),
-        _LoginPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _LoginBackButton(onPressed: _showMethods),
-              const SizedBox(height: 24),
-              Text(
-                '¿Cuál es tu número?',
-                style: theme.textTheme.headlineLarge?.copyWith(
-                  color: _loginInk,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.8,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Te enviaremos un SMS para comprobar que eres tú. No lo '
-                'mostraremos en tu perfil.',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: _loginMuted,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 26),
-              _PhoneField(
-                controller: _phoneController,
-                focusNode: _phoneFocus,
-                enabled: !widget.isLoading,
-                countryCode: _countryCode,
-                onCountryChanged: (CountryCode country) {
-                  setState(() {
-                    _dialCode = country.dialCode ?? _dialCode;
-                    _countryCode = country.code ?? _countryCode;
-                    _validationMessage = null;
-                  });
-                },
-                onSubmitted: (_) => _sendCode(),
-              ),
-              if (_visibleError != null) ...<Widget>[
-                const SizedBox(height: 14),
-                _LoginError(message: _visibleError!),
-              ],
-              const SizedBox(height: 18),
-              _AuthButton(
-                label: widget.isLoading ? 'Enviando código…' : 'Continuar',
-                leading: const Icon(Icons.arrow_forward_rounded, size: 21),
-                style: _AuthButtonStyle.dark,
-                loading: widget.isLoading,
-                onPressed:
-                    !widget.isLoading && _canSendPhone ? _sendCode : null,
-              ),
-            ],
+        _LoginBackButton(onPressed: _showMethods),
+        const SizedBox(height: 16),
+        Text(
+          '¿Cuál es tu número?',
+          style: theme.textTheme.headlineLarge?.copyWith(
+            color: _loginInk,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.8,
           ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Te enviaremos un SMS para comprobar que eres tú. No lo '
+          'mostraremos en tu perfil.',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: _loginMuted,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 26),
+        _PhoneField(
+          controller: _phoneController,
+          focusNode: _phoneFocus,
+          enabled: !widget.isLoading,
+          countryCode: _countryCode,
+          onCountryChanged: (CountryCode country) {
+            setState(() {
+              _dialCode = country.dialCode ?? _dialCode;
+              _countryCode = country.code ?? _countryCode;
+              _validationMessage = null;
+            });
+          },
+          onSubmitted: (_) => _sendCode(),
+        ),
+        if (_visibleError != null) ...<Widget>[
+          const SizedBox(height: 14),
+          _LoginError(message: _visibleError!),
+        ],
+        const SizedBox(height: 18),
+        _AuthButton(
+          label: widget.isLoading ? 'Enviando código…' : 'Continuar',
+          leading: const Icon(Icons.arrow_forward_rounded, size: 21),
+          style: _AuthButtonStyle.dark,
+          loading: widget.isLoading,
+          onPressed: !widget.isLoading && _canSendPhone ? _sendCode : null,
         ),
       ],
     );
@@ -504,71 +523,58 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildCodeEntry() {
     final ThemeData theme = Theme.of(context);
-    final MediaQueryData media = MediaQuery.of(context);
-    final double panelGap = media.viewInsets.bottom > 0
-        ? 24
-        : math.max(24, media.size.height - 650);
     return Column(
       key: const ValueKey<String>('login-code'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SizedBox(height: panelGap),
-        _LoginPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _LoginBackButton(onPressed: _editPhone),
-              const SizedBox(height: 24),
-              Text(
-                'Revisa tus mensajes',
-                style: theme.textTheme.headlineLarge?.copyWith(
-                  color: _loginInk,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.8,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Introduce el código que hemos enviado $_phoneDestination.',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: _loginMuted,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 26),
-              _SmsCodeField(
-                controller: _smsCodeController,
-                focusNode: _smsFocus,
-                enabled: !widget.isLoading,
-                onSubmitted: (_) => _verifyCode(),
-              ),
-              if (_visibleError != null) ...<Widget>[
-                const SizedBox(height: 14),
-                _LoginError(message: _visibleError!),
-              ],
-              const SizedBox(height: 18),
-              _AuthButton(
-                label: widget.isLoading ? 'Comprobando…' : 'Verificar código',
-                leading: const Icon(Icons.check_rounded, size: 21),
-                style: _AuthButtonStyle.dark,
-                loading: widget.isLoading,
-                onPressed:
-                    !widget.isLoading && _canVerifyCode ? _verifyCode : null,
-              ),
-              const SizedBox(height: 6),
-              TextButton(
-                onPressed:
-                    widget.isLoading || !_canSendPhone ? null : _sendCode,
-                style: TextButton.styleFrom(
-                  foregroundColor: _loginInk,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: const Text(
-                  'No me ha llegado · Reenviar',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+        _LoginBackButton(onPressed: _editPhone),
+        const SizedBox(height: 16),
+        Text(
+          'Revisa tus mensajes',
+          style: theme.textTheme.headlineLarge?.copyWith(
+            color: _loginInk,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.8,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Introduce el código que hemos enviado $_phoneDestination.',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: _loginMuted,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 26),
+        _SmsCodeField(
+          controller: _smsCodeController,
+          focusNode: _smsFocus,
+          enabled: !widget.isLoading,
+          onChanged: _onCodeChanged,
+          onSubmitted: (_) => _verifyCode(),
+        ),
+        if (_visibleError != null) ...<Widget>[
+          const SizedBox(height: 14),
+          _LoginError(message: _visibleError!),
+        ],
+        const SizedBox(height: 18),
+        _AuthButton(
+          label: widget.isLoading ? 'Comprobando…' : 'Verificar código',
+          leading: const Icon(Icons.check_rounded, size: 21),
+          style: _AuthButtonStyle.dark,
+          loading: widget.isLoading,
+          onPressed: !widget.isLoading && _canVerifyCode ? _verifyCode : null,
+        ),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: widget.isLoading || !_canSendPhone ? null : _sendCode,
+          style: TextButton.styleFrom(
+            foregroundColor: _loginInk,
+            minimumSize: const Size.fromHeight(48),
+          ),
+          child: const Text(
+            'No me ha llegado · Reenviar',
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],
@@ -578,22 +584,52 @@ class _LoginScreenState extends State<LoginScreen> {
   String? get _visibleError => _validationMessage ?? widget.errorMessage;
 }
 
-class _LoginPanel extends StatelessWidget {
-  const _LoginPanel({required this.child});
+/// La hoja del formulario: pegada al borde inferior en el móvil y suelta en
+/// pantallas anchas.
+class _LoginSheet extends StatelessWidget {
+  const _LoginSheet({required this.child, required this.wide});
+
+  final Widget child;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    const Radius r = Radius.circular(30);
+    final double safe = MediaQuery.paddingOf(context).bottom;
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(maxWidth: wide ? 440 : double.infinity),
+      margin: EdgeInsets.only(bottom: wide ? 28 : 0),
+      padding: EdgeInsets.fromLTRB(22, 24, 22, 20 + (wide ? 0 : safe)),
+      decoration: BoxDecoration(
+        color: _loginPaper,
+        borderRadius: wide
+            ? const BorderRadius.all(r)
+            : const BorderRadius.vertical(top: r),
+      ),
+      child: _Resize(
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Cambia de alto con suavidad. Con movimiento reducido no envuelve nada:
+/// [AnimatedSize] no admite duración cero.
+class _Resize extends StatelessWidget {
+  const _Resize({required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: _loginPaper,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : AnimatedSize(
+          duration: const Duration(milliseconds: 280),
+          curve: AttraMotion.enter,
+          alignment: Alignment.topCenter,
+          child: child,
+        );
 }
 
 class _AttraWordmark extends StatelessWidget {
@@ -606,8 +642,10 @@ class _AttraWordmark extends StatelessWidget {
       label: 'Attra',
       child: ColorFiltered(
         colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+        // Medidas fijas: la hoja no se mueve cuando termina de cargar.
         child: Image.asset(
           'assets/images/ATTRA.png',
+          width: 110,
           height: 34,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
@@ -783,10 +821,7 @@ class _AuthButton extends StatelessWidget {
         if (loading)
           MediaQuery.disableAnimationsOf(context)
               ? const Icon(Icons.more_horiz, size: 20)
-              : const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const SizedBox(width: 20, height: 20, child: AttraSpinner())
         else
           leading,
         const SizedBox(width: 12),
@@ -991,67 +1026,164 @@ class _PhoneField extends StatelessWidget {
   }
 }
 
+/// Seis casillas y un solo campo de verdad encima (invisible), para que pegar y
+/// el autorrelleno del SMS sigan funcionando. El metal avanza por debajo de las
+/// cifras que ya están.
 class _SmsCodeField extends StatelessWidget {
   const _SmsCodeField({
     required this.controller,
     required this.focusNode,
     required this.enabled,
+    this.onChanged,
     this.onSubmitted,
   });
+
+  static const int _length = 6;
+  static const double _height = 58;
+  static const double _gap = 6;
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool enabled;
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
   @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      enabled: enabled,
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.center,
-      textInputAction: TextInputAction.done,
-      autofillHints: const <String>[AutofillHints.oneTimeCode],
-      onSubmitted: onSubmitted,
-      inputFormatters: <TextInputFormatter>[
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(6),
-      ],
-      style: const TextStyle(
-        color: _loginInk,
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 9,
-      ),
-      decoration: InputDecoration(
-        hintText: '••••••',
-        hintStyle: TextStyle(
-          color: _loginMuted.withValues(alpha: 0.35),
-          fontSize: 25,
-          letterSpacing: 9,
+  Widget build(BuildContext context) => SizedBox(
+        height: _height,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) =>
+              ListenableBuilder(
+            listenable: Listenable.merge(<Listenable>[controller, focusNode]),
+            builder: (BuildContext context, _) {
+              final String code = controller.text;
+              final double cell =
+                  (box.maxWidth - _gap * (_length - 1)) / _length;
+              final double filled =
+                  code.isEmpty ? 0 : code.length * (cell + _gap) - _gap;
+              return Stack(
+                children: <Widget>[
+                  Row(
+                    spacing: _gap,
+                    children: <Widget>[
+                      for (int i = 0; i < _length; i++)
+                        Expanded(child: _cell(i, code.length)),
+                    ],
+                  ),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: filled),
+                    duration: AttraMotion.durationOf(
+                        context, const Duration(milliseconds: 110)),
+                    curve: AttraMotion.enter,
+                    builder: (BuildContext context, double width, _) =>
+                        SizedBox(
+                      width: width,
+                      height: _height,
+                      child: width < cell * 0.5
+                          ? null
+                          : const MercuryCapsule(child: SizedBox.expand()),
+                    ),
+                  ),
+                  ExcludeSemantics(
+                    child: Row(
+                      spacing: _gap,
+                      children: <Widget>[
+                        for (int i = 0; i < _length; i++)
+                          Expanded(
+                            child: SizedBox(
+                              height: _height,
+                              child: i < code.length
+                                  ? Center(
+                                      child: Text(
+                                        code[i],
+                                        textScaler: TextScaler.noScaling,
+                                        style: const TextStyle(
+                                          color: AppColors.brandInk,
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Positioned.fill(child: _input()),
+                ],
+              );
+            },
+          ),
         ),
-        labelText: 'Código SMS',
-        labelStyle: const TextStyle(color: _loginMuted),
-        floatingLabelStyle: const TextStyle(
-          color: _loginInk,
-          fontWeight: FontWeight.w700,
-        ),
-        filled: true,
-        fillColor: _loginSurface,
-        counterText: '',
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-          borderSide: const BorderSide(color: _loginLine),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-          borderSide: const BorderSide(color: _loginInk, width: 1.6),
+      );
+
+  Widget _cell(int index, int typed) {
+    final bool next = focusNode.hasFocus && index == typed;
+    return Container(
+      height: _height,
+      decoration: BoxDecoration(
+        // Bajo el metal no asoma la casilla.
+        color: index < typed ? Colors.transparent : _loginSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: index < typed
+              ? Colors.transparent
+              : next
+                  ? _loginInk
+                  : _loginLine,
+          width: next ? 1.8 : 1,
         ),
       ),
     );
   }
+
+  Widget _input() => Semantics(
+        label: 'Código SMS',
+        child: TextSelectionTheme(
+          data:
+              const TextSelectionThemeData(selectionColor: Colors.transparent),
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            enabled: enabled,
+            expands: true,
+            maxLines: null,
+            showCursor: false,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            autofillHints: const <String>[AutofillHints.oneTimeCode],
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            inputFormatters: <TextInputFormatter>[
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(_length),
+            ],
+            selectionControls: _NoHandles(),
+            style: const TextStyle(color: Colors.transparent, fontSize: 16),
+            decoration: const InputDecoration(
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(horizontal: 14),
+            ),
+          ),
+        ),
+      );
+}
+
+/// El texto real es invisible: sus tiradores tampoco deben verse.
+class _NoHandles extends MaterialTextSelectionControls {
+  @override
+  Size getHandleSize(double textLineHeight) => Size.zero;
+
+  @override
+  Widget buildHandle(BuildContext context, TextSelectionHandleType type,
+          double textLineHeight,
+          [VoidCallback? onTap]) =>
+      const SizedBox.shrink();
 }
 
 class _LoginError extends StatelessWidget {

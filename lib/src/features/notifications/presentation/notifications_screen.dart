@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_editorial.dart';
 
 import '../../../theme/app_colors.dart';
@@ -9,14 +10,15 @@ import '../../../widgets/attra_motion.dart';
 import '../../../widgets/attra_states.dart';
 import '../data/notification_service.dart';
 import '../domain/app_notification.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Color corporativo por acento (mapea el dominio puro a AppColors).
-Color accentColor(NotifAccent a) {
+Color accentColor(BuildContext context, NotifAccent a) {
   switch (a) {
     case NotifAccent.desire:
-      return AppColors.attraRed;
+      return context.colors.accent;
     case NotifAccent.match:
-      return AppColors.coral;
+      return context.colors.accent;
     case NotifAccent.premium:
       return AppColors.gold;
     case NotifAccent.calm:
@@ -69,8 +71,7 @@ class NotificationsScreen extends StatelessWidget {
                   ));
             }
             if (snap.connectionState == ConnectionState.waiting) {
-              return const Center(
-                  child: CircularProgressIndicator(color: AppColors.attraRed));
+              return const Center(child: AttraWaiting());
             }
             final List<AppNotification> items =
                 snap.data ?? <AppNotification>[];
@@ -108,7 +109,7 @@ class _NotifTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color accent = accentColor(n.accent);
+    final Color accent = accentColor(context, n.accent);
     return Dismissible(
       key: ValueKey<String>(n.id),
       direction: DismissDirection.endToStart,
@@ -203,8 +204,9 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     return const AttraEmptyState(
         icon: Icons.notifications_none_rounded,
+        piece: MercuryPiece.campana,
         title: 'Sin novedades por ahora',
-        message: 'Cuando alguien te dé like o te escriba, lo verás aquí 🔔');
+        message: 'Cuando alguien te dé like o te escriba, lo verás aquí.');
   }
 }
 

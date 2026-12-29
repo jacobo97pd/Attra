@@ -14,6 +14,7 @@ import '../domain/setting_definition.dart';
 import 'settings_controller.dart';
 import 'settings_icons.dart';
 import 'settings_section_screen.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Pantalla raiz de Ajustes: apariencia (tema) + las 8 secciones del catalogo,
 /// en un diseño moderno de tarjetas agrupadas con iconos de color.
@@ -165,7 +166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 _NavRow(
                   icon: Icons.support_agent_outlined,
-                  color: AppColors.coral,
+                  color: context.colors.accent,
                   title: 'Soporte',
                   subtitle: 'Contacto para incidencias y denuncias',
                   trailing: const Icon(Icons.open_in_new, size: 18),
@@ -340,7 +341,7 @@ class _BusyModeRowState extends State<_BusyModeRow> {
 
   @override
   Widget build(BuildContext context) {
-    final Color accent = _active ? AppColors.attraRed : AppColors.gold;
+    final Color accent = _active ? context.colors.accent : AppColors.gold;
     final String subtitle = _active
         ? 'Activo hasta ${_fmt(_until!)} · toca para desactivar'
         : 'Pausa tu actividad y avisa suavemente a tus matches';
@@ -351,12 +352,9 @@ class _BusyModeRowState extends State<_BusyModeRow> {
       subtitle: subtitle,
       onTap: _busy ? null : _toggle,
       trailing: _busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2))
+          ? const SizedBox(width: 18, height: 18, child: AttraSpinner())
           : _active
-              ? const Icon(Icons.toggle_on, color: AppColors.attraRed, size: 30)
+              ? Icon(Icons.toggle_on, color: context.colors.accent, size: 30)
               : null,
     );
   }

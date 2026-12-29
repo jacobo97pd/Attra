@@ -7,6 +7,7 @@ import '../domain/profile_trait.dart';
 import '../domain/profile_traits_catalog.dart';
 import '../domain/profile_visibility.dart';
 import 'interested_in_sheet.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Editor de perfil enriquecido dirigido por [ProfileTraitsCatalog]. Cada rasgo
 /// se puede completar/editar/borrar; los sensibles muestran consentimiento
@@ -264,7 +265,7 @@ class _EditTraitsScreenState extends State<EditTraitsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: const Center(child: AttraWaiting()));
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Completar perfil')),

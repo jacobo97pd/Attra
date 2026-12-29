@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:attra/src/features/match/presentation/match_created_dialog.dart';
 import 'package:attra/src/theme/app_theme.dart';
+import 'package:attra/src/widgets/attra_mercury.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
+    await Mercury.load();
     for (final (String family, Future<ByteData> data)
         in <(String, Future<ByteData>)>[
       ('Manrope', rootBundle.load('assets/fonts/manrope/Manrope-Variable.ttf')),
@@ -66,9 +68,9 @@ void main() {
       await tester.tap(find.text('Abrir match'));
       await tester.pump();
       await tester.pump();
-      final PageRoute<dynamic> route = ModalRoute.of(tester.element(find.text(
-          'A ti y a Alex les gusta mutuamente',
-          skipOffstage: false)))! as PageRoute<dynamic>;
+      final PageRoute<dynamic> route = ModalRoute.of(tester
+              .element(find.text('Alex y tú os gustáis', skipOffstage: false)))!
+          as PageRoute<dynamic>;
       expect(route.transitionDuration, const Duration(milliseconds: 200));
       expect(
           route.reverseTransitionDuration, const Duration(milliseconds: 140));
@@ -80,6 +82,10 @@ void main() {
       await _capture(tester, boundary, '$prefix-100');
       await tester.pump(const Duration(milliseconds: 100));
       await _capture(tester, boundary, '$prefix-200');
+      await tester.pump(const Duration(milliseconds: 250));
+      await _capture(tester, boundary, '$prefix-450');
+      await tester.pump(const Duration(milliseconds: 550));
+      await _capture(tester, boundary, '$prefix-end');
       expect(find.text('Enviar mensaje'), findsOneWidget);
       await tester.tap(find.text('Enviar mensaje'));
       // Callback occurs on activation, independently of the exit transition.

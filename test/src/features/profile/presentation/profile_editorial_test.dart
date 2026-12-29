@@ -171,10 +171,8 @@ void main() {
     await tester.tap(find.text('Completar perfil'));
     await tester.pumpAndSettle();
     expect(edits, 1);
-    final LinearProgressIndicator progress =
-        tester.widget(find.byType(LinearProgressIndicator));
-    expect(progress.semanticsLabel, 'Completitud del perfil');
-    expect(progress.semanticsValue, '75');
+    final Finder progress = find.bySemanticsLabel('Completitud del perfil');
+    expect(tester.getSemantics(progress).value, '75');
     expect(tester.takeException(), isNull);
   });
 }

@@ -12,6 +12,7 @@ import '../data/spark_service.dart';
 import '../domain/spark_round.dart';
 import '../domain/spark_session.dart';
 import 'spark_summary_sheet.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Sala privada del juego Attra Spark. Stream del doc de sesión + heartbeat de
 /// presencia + ticker de countdown. Renderiza según estado y ronda actual.
@@ -203,9 +204,7 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
               final SparkSession? s = snap.data;
               _session = s;
               if (s == null) {
-                return const Center(
-                    child:
-                        CircularProgressIndicator(color: AppColors.attraRed));
+                return const Center(child: AttraWaiting());
               }
               _maybeShowSummary(s);
               return Column(
@@ -311,7 +310,7 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.bolt_rounded, size: 56, color: AppColors.attraRed),
+            Icon(Icons.bolt_rounded, size: 56, color: context.colors.accent),
             const SizedBox(height: 16),
             Text(
               iAccepted
@@ -335,7 +334,7 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
                 onPressed: () => widget.service.accept(session: s, uid: _uid),
               )
             else
-              const CircularProgressIndicator(color: AppColors.attraRed),
+              AttraSpinner(color: context.colors.accent),
             const SizedBox(height: 12),
             AttraGhostButton(label: 'Ahora no', onPressed: _exit),
           ],
@@ -363,8 +362,8 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
         if (!otherOnline) _pausedBanner(),
         const SizedBox(height: 8),
         Text(round.title.toUpperCase(),
-            style: const TextStyle(
-                color: AppColors.attraRed,
+            style: TextStyle(
+                color: context.colors.accent,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.5,
                 fontSize: 12)),
@@ -400,8 +399,7 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
           SizedBox(
               width: 12,
               height: 12,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2, color: context.colors.textMuted)),
+              child: AttraSpinner(color: context.colors.textMuted)),
           const SizedBox(width: 8),
           Text('Esperando a ${widget.otherName}…',
               style:
@@ -473,11 +471,10 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
             ),
           ),
           if (!otherAnswered)
-            const SizedBox(
+            SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: AppColors.attraRed)),
+                child: AttraSpinner(color: context.colors.accent)),
         ],
       ),
     );
@@ -602,7 +599,7 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
 
   Widget _optionTile(SparkOption o,
       {required bool selected, required VoidCallback onTap, Color? accent}) {
-    final Color color = accent ?? AppColors.attraRed;
+    final Color color = accent ?? context.colors.accent;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -650,7 +647,7 @@ class _SparkGameScreenState extends State<SparkGameScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 56, color: AppColors.attraRed),
+            Icon(icon, size: 56, color: context.colors.accent),
             const SizedBox(height: 16),
             Text(message,
                 textAlign: TextAlign.center,

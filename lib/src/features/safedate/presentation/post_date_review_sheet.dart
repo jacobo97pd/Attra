@@ -3,6 +3,7 @@ import '../../../theme/attra_colors.dart';
 
 import '../data/safedate_service.dart';
 import '../domain/post_date_review.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Etiquetas en español de las categorías de preocupación (privadas; solo para
 /// moderación interna, nunca públicas ni visibles para el evaluado).
@@ -204,9 +205,7 @@ class _PostDateReviewSheetState extends State<PostDateReviewSheet> {
                   onPressed: _busy ? null : _submit,
                   icon: _busy
                       ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
+                          height: 18, width: 18, child: AttraSpinner())
                       : const Icon(Icons.check),
                   label: Text(_busy ? 'Enviando…' : 'Enviar (privado)'),
                 ),

@@ -5,6 +5,7 @@ import '../../../theme/attra_colors.dart';
 import '../../../widgets/attra_buttons.dart';
 import '../domain/connection_samples.dart';
 import 'lab_widgets.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Interactive "Demo Challenge": lets anyone (new users without matches,
 /// reviewers) experience Attra's AI-guided conversation flow end to end —
@@ -124,7 +125,7 @@ class _DemoChallengeScreenState extends State<DemoChallengeScreen> {
                 icon: Icons.send_rounded,
                 title: 'Suggested next message',
                 body: insight.suggestedNextMessage,
-                accent: AppColors.attraRed,
+                accent: context.colors.accent,
               ),
             ),
             const SizedBox(height: 10),
@@ -174,15 +175,7 @@ class _EnergyMeter extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: insight.energyScore / 100,
-              minHeight: 8,
-              backgroundColor: context.colors.surfaceLine,
-              color: AppColors.success,
-            ),
-          ),
+          MercuryProgress(value: insight.energyScore / 100),
         ],
       ),
     );

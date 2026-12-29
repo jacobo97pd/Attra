@@ -11,6 +11,7 @@ import '../domain/safedate_flags.dart';
 import '../domain/trusted_contact.dart';
 import 'active_date_screen.dart';
 import 'post_date_review_sheet.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Sección de check-ins del centro SafeDate. Muestra las citas en curso o
 /// próximas y sus check-ins pendientes, con respuesta en un toque. NUNCA llama a
@@ -266,10 +267,7 @@ class _CheckInRowState extends State<_CheckInRow> {
           if (_busy)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
-              child: SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
+              child: SizedBox(height: 18, width: 18, child: AttraSpinner()),
             )
           else
             Wrap(

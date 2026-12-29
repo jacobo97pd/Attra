@@ -4,6 +4,7 @@ import '../../../theme/attra_colors.dart';
 
 import '../data/safedate_service.dart';
 import '../domain/safe_place.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Lista de lugares públicos recomendados. Doble uso: informativo desde el
 /// centro SafeDate, o selector al crear un plan (si [onPick] no es null).
@@ -29,7 +30,7 @@ class SafePlacesScreen extends StatelessWidget {
         stream: service.observeSafePlaces(),
         builder: (BuildContext context, AsyncSnapshot<List<SafePlace>> snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AttraWaiting());
           }
           final List<SafePlace> places = snap.data ?? const <SafePlace>[];
           if (places.isEmpty) {

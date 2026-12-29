@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../theme/attra_colors.dart';
+import '../../../widgets/attra_mercury.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/safedate_service.dart';
@@ -50,12 +51,12 @@ class SafeDateHomeScreen extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(Icons.shield_moon_outlined,
-                        color: theme.colorScheme.primary),
-                    const SizedBox(width: 10),
-                    Text('Queda con más tranquilidad',
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    const MercuryImage(MercuryPiece.escudo, size: 72),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text('Queda con más tranquilidad',
+                          style: theme.textTheme.titleLarge),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),

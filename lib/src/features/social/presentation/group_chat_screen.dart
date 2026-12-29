@@ -7,6 +7,7 @@ import '../../../theme/attra_colors.dart';
 import '../data/friend_group_service.dart';
 import '../domain/group_message.dart';
 import 'group_avatar.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Chat de un grupo (Modo Amigos). Solo los miembros pueden leer y escribir
 /// (validado por reglas). Mensajes propios a la derecha, ajenos a la izquierda
@@ -96,9 +97,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                   return _centered('No se pudo cargar el chat.\n${snap.error}');
                 }
                 if (snap.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                      child:
-                          CircularProgressIndicator(color: AppColors.attraRed));
+                  return const Center(child: AttraWaiting());
                 }
                 final List<GroupMessage> msgs =
                     snap.data ?? const <GroupMessage>[];
@@ -179,8 +178,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
                 icon: _sending
                     ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
+                        dimension: 20, child: AttraSpinner())
                     : const Icon(Icons.send, size: 20),
               ),
             ),

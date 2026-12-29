@@ -82,7 +82,7 @@ class ConnectionLabScreen extends StatelessWidget {
                   icon: Icons.sports_esports_rounded,
                   title: 'Conversation Games',
                   subtitle: 'Playful games that turn a match into a real chat.',
-                  accent: AppColors.attraRed,
+                  accent: context.colors.accent,
                   onTap: onOpenPlay,
                 ),
                 LabBigCard(
@@ -118,7 +118,7 @@ class ConnectionLabScreen extends StatelessWidget {
                   icon: Icons.explore_rounded,
                   title: 'Discover People',
                   subtitle: 'Meet compatible people and start something.',
-                  accent: AppColors.wineRed,
+                  accent: context.colors.accent,
                   onTap: onDiscover,
                 ),
               ],

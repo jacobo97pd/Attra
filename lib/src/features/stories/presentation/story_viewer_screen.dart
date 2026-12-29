@@ -10,6 +10,8 @@ import '../../safety/presentation/safety_actions.dart';
 import '../data/story_service.dart';
 import '../domain/story.dart';
 import '../domain/story_composer.dart';
+import '../../../widgets/attra_alive.dart';
+import '../../../widgets/attra_mercury.dart';
 
 /// Visor de stories a pantalla completa, estilo moderno (Instagram): vídeo a
 /// pantalla completa con degradados, barra de progreso segmentada, cabecera con
@@ -448,8 +450,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                   fit: BoxFit.cover,
                   placeholder: (BuildContext context, String url) =>
                       const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
-                  ),
+                          child: AttraWaiting(tone: MercuryTone.pearl)),
                   errorWidget:
                       (BuildContext context, String url, Object error) =>
                           const Center(
@@ -467,8 +468,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                         child: VideoPlayer(c),
                       ),
                     )
-                  : const Center(
-                      child: CircularProgressIndicator(color: Colors.white))),
+                  : const Center(child: AttraWaiting(tone: MercuryTone.pearl))),
     );
   }
 
@@ -509,7 +509,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
         children: <Widget>[
           CircleAvatar(
             radius: 18,
-            backgroundColor: AppColors.attraRed.withValues(alpha: 0.25),
+            backgroundColor: Colors.white.withValues(alpha: 0.25),
             child: Text(
               _story.displayName.isNotEmpty
                   ? _story.displayName[0].toUpperCase()
@@ -614,7 +614,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
             icon: reaction == 'like'
                 ? Icons.favorite_rounded
                 : Icons.favorite_border_rounded,
-            color: AppColors.attraRed,
+            color: Colors.white,
             active: reaction == 'like',
             onTap: _sending ? null : () => _react(asAttra: false),
           ),

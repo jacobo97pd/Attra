@@ -7,6 +7,7 @@ import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_backgrounds.dart';
 import '../../../widgets/attra_badges.dart';
 import '../../../widgets/attra_buttons.dart';
@@ -906,10 +907,16 @@ class _PlanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Wrap(spacing: 12, runSpacing: 8, children: <Widget>[
-            AttraPremiumBadge(kind),
-            if (highlightLabel != null)
-              AttraLabel(label: highlightLabel!, champagne: onLight),
+          Row(children: <Widget>[
+            Expanded(
+              child: Wrap(spacing: 12, runSpacing: 8, children: <Widget>[
+                AttraPremiumBadge(kind),
+                if (highlightLabel != null)
+                  AttraLabel(label: highlightLabel!, champagne: onLight),
+              ]),
+            ),
+            MercuryImage(onLight ? MercuryPiece.plus : MercuryPiece.gema,
+                size: 84),
           ]),
           const SizedBox(height: AppSpacing.md),
           Text(title, style: theme.textTheme.headlineSmall),
@@ -923,6 +930,7 @@ class _PlanCard extends StatelessWidget {
                       ? context.colors.textSecondary
                       : context.colors.textPrimary,
                   fontSize: price == null ? 15 : null,
+                  letterSpacing: price == null ? 0 : null,
                   fontWeight:
                       price == null ? FontWeight.w600 : FontWeight.w800)),
           if (unitPrice != null)
@@ -954,6 +962,7 @@ class _PlanCard extends StatelessWidget {
               ? AttraGhostButton(label: ctaLabel, onPressed: null)
               : AttraPrimaryButton(
                   label: ctaLabel,
+                  gradient: onLight ? gradient : null,
                   onPressed: onTap,
                 ),
         ],

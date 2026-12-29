@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
 
@@ -79,8 +78,8 @@ Future<void> showIcebreakerSheet(
             onTap();
           },
           leading: CircleAvatar(
-            backgroundColor: AppColors.attraRed.withValues(alpha: 0.16),
-            child: Icon(icon, color: AppColors.attraRed, size: 20),
+            backgroundColor: context.colors.accent.withValues(alpha: 0.16),
+            child: Icon(icon, color: context.colors.accent, size: 20),
           ),
           title:
               Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),

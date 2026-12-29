@@ -9,11 +9,13 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_image.dart';
 import '../../../widgets/attra_loader.dart';
 import '../data/ai_visual_service.dart';
 import '../domain/ai_reference_state.dart';
 import '../domain/profile_insight.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Pantalla de IA visual de Attra Pro. Gating en cascada:
 /// 1. No Pro -> upsell.
@@ -338,7 +340,7 @@ class _AiVisualScreenState extends State<AiVisualScreen> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             // Violeta tecnológico: reservado para la IA (no se usa en el resto).
-            const Icon(Icons.auto_awesome, size: 56, color: AppColors.aiViolet),
+            const MercuryImage(MercuryPiece.lupa, size: 168),
             const SizedBox(height: 16),
             Text('IA visual de Attra Pro', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -547,10 +549,10 @@ class _AiVisualScreenState extends State<AiVisualScreen> {
         Center(
           child: TextButton.icon(
             onPressed: _busy ? null : _clearData,
-            icon: const Icon(Icons.delete_outline,
-                size: 18, color: AppColors.coral),
-            label: const Text('Borrar mis datos de IA y retirar consentimiento',
-                style: TextStyle(color: AppColors.coral)),
+            icon: Icon(Icons.delete_outline,
+                size: 18, color: context.colors.accent),
+            label: Text('Borrar mis datos de IA y retirar consentimiento',
+                style: TextStyle(color: context.colors.accent)),
           ),
         ),
       ],
@@ -572,8 +574,8 @@ class _AiVisualScreenState extends State<AiVisualScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Icon(Icons.error_outline_rounded,
-                size: 18, color: AppColors.coral),
+            Icon(Icons.error_outline_rounded,
+                size: 18, color: context.colors.accent),
             const SizedBox(width: 10),
             Expanded(
               child: Text(_insightsError!,
@@ -638,8 +640,8 @@ class _AiVisualScreenState extends State<AiVisualScreen> {
                   child: const Text('Cancelar')),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Borrar',
-                    style: TextStyle(color: AppColors.coral)),
+                child: Text('Borrar',
+                    style: TextStyle(color: context.colors.accent)),
               ),
             ],
           ),
@@ -702,12 +704,12 @@ class _IssueBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.coral.withValues(alpha: 0.5)),
+        border: Border.all(color: context.colors.accent.withValues(alpha: 0.5)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(issue.icon, size: 20, color: AppColors.coral),
+          Icon(issue.icon, size: 20, color: context.colors.accent),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -832,7 +834,8 @@ class _StatusBadge extends StatelessWidget {
         : state.status == AiReferenceStatus.processing
             ? Icons.hourglass_top_rounded
             : Icons.error_outline_rounded;
-    final Color tint = ready ? AppColors.attraRed : AppColors.coral;
+    // Va sobre la foto: blanco en los dos temas.
+    const Color tint = Colors.white;
     final String text = ready
         ? 'Referencia lista'
         : state.status == AiReferenceStatus.processing
@@ -1020,8 +1023,8 @@ class _TraitsPanel extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Icon(Icons.error_outline,
-                        size: 14, color: AppColors.attraRed),
+                    Icon(Icons.error_outline,
+                        size: 14, color: context.colors.accent),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(w,
@@ -1055,7 +1058,7 @@ class _AnalysisRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.bolt_rounded, size: 14, color: AppColors.attraRed),
+          Icon(Icons.bolt_rounded, size: 14, color: context.colors.accent),
           const SizedBox(width: 8),
           Expanded(
             child: Text(label,
@@ -1123,7 +1126,7 @@ class _InsightRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 18, color: AppColors.attraRed),
+          Icon(icon, size: 18, color: context.colors.accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text(insight.text,
@@ -1158,7 +1161,7 @@ class _OutlinedAction extends StatelessWidget {
                 : const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: AttraSpinner(),
                   )
             : Icon(icon, size: 18),
         label: Text(label, textAlign: TextAlign.center),

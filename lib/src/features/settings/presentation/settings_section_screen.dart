@@ -12,6 +12,7 @@ import '../domain/setting_definition.dart';
 import '../domain/settings_catalog.dart';
 import 'settings_controller.dart';
 import 'settings_icons.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Renderiza una seccion concreta: toggles/enums (desde definiciones) y
 /// acciones (botones). Es totalmente dirigida por el catalogo.
@@ -255,10 +256,7 @@ class _SettingsSectionScreenState extends State<SettingsSectionScreen> {
               ? null
               : (bool v) => _onBoolChanged(def, v),
           secondary: connecting
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(width: 22, height: 22, child: AttraSpinner())
               : null,
           title: _titleWithBadges(context, def.label, badges),
           subtitle: _subtitle(context, def, eff),
@@ -433,10 +431,7 @@ class _SettingsSectionScreenState extends State<SettingsSectionScreen> {
       title: Text(action.label, style: TextStyle(color: color)),
       subtitle: Text(action.description),
       trailing: _busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2))
+          ? const SizedBox(width: 18, height: 18, child: AttraSpinner())
           : null,
       onTap: _busy ? null : () => _runAction(action),
     );
@@ -625,7 +620,7 @@ class _ConsentHistoryScreen extends StatelessWidget {
         builder: (BuildContext context,
             AsyncSnapshot<List<ConsentRecord>> snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AttraWaiting());
           }
           final List<ConsentRecord> items = snapshot.data ?? <ConsentRecord>[];
           if (items.isEmpty) {
@@ -672,7 +667,7 @@ class _ChangeHistoryScreen extends StatelessWidget {
         builder: (BuildContext context,
             AsyncSnapshot<List<Map<String, dynamic>>> snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AttraWaiting());
           }
           final List<Map<String, dynamic>> items =
               snapshot.data ?? <Map<String, dynamic>>[];

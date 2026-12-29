@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/attra_colors.dart';
 import '../../onboarding/presentation/interested_in_picker.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Paso "¿A quién quieres conocer?" que ocupa el sitio del feed de Descubrir
 /// mientras falte "Me interesan" en citas (ver InterestedIn.promptBeforeFeed).
@@ -121,8 +122,7 @@ class _InterestedInGateState extends State<InterestedInGate> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
+                                child: AttraSpinner(),
                               )
                             : const Text('Ver perfiles'),
                       ),

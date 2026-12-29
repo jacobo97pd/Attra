@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../theme/attra_colors.dart';
 import '../../../widgets/attra_editorial.dart';
+import '../../../widgets/attra_attraction.dart';
+import '../../../widgets/attra_mercury.dart';
 
 /// Tarjeta de "fuerza del perfil": muestra el score de completitud y anima a
 /// completar (gratis). No penaliza por campos sensibles (los calcula el
@@ -34,17 +36,26 @@ class ProfileStrengthCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         const AttraSectionHeading(title: 'Fuerza del perfil'),
-        const SizedBox(height: 8),
-        Text('$percent% · $_label', style: theme.textTheme.bodyLarge),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: (percent / 100).clamp(0.0, 1.0),
-            minHeight: 6,
-            semanticsLabel: 'Completitud del perfil',
-            semanticsValue: '$percent',
-            backgroundColor: context.colors.surfaceHigh,
+        const SizedBox(height: 4),
+        Semantics(
+          label: 'Completitud del perfil',
+          value: '$percent',
+          excludeSemantics: true,
+          child: Row(
+            children: <Widget>[
+              AttraAttraction(
+                scene: AttractionScene.approach,
+                progress: percent / 100,
+                formsOnEntry: true,
+                height: 78,
+                tone: MercuryTone.onSurface(context),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('$percent% · $_label',
+                    style: theme.textTheme.titleMedium),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 10),

@@ -43,7 +43,6 @@ class ConversationGamesScreen extends StatelessWidget {
           'Retáis a hablar 5 minutos y la IA dicta el resultado: química, mejor '
           'momento y plan sugerido.',
       where: 'Botón 🎮 del chat · "Duelo de Química"',
-      accent: AppColors.attraRed,
     ),
     _Game(
       icon: Icons.compare_arrows_rounded,
@@ -72,7 +71,6 @@ class ConversationGamesScreen extends StatelessWidget {
       title: 'Attra Spark',
       body: 'Partida en vivo de 5 minutos justo después de hacer match.',
       where: 'Pantalla de match, Likes recibidos y botón 🎮 del chat',
-      accent: AppColors.coral,
     ),
   ];
 
@@ -155,9 +153,12 @@ class ConversationGamesScreen extends StatelessWidget {
                         height: 38,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: g.accent.withValues(alpha: 0.18),
+                          color: (g.accent ?? context.colors.accent)
+                              .withValues(alpha: 0.18),
                         ),
-                        child: Icon(g.icon, color: g.accent, size: 20),
+                        child: Icon(g.icon,
+                            color: (g.accent ?? context.colors.accent),
+                            size: 20),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -178,12 +179,14 @@ class ConversationGamesScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Icon(Icons.place_rounded,
-                                    size: 13, color: g.accent),
+                                    size: 13,
+                                    color: (g.accent ?? context.colors.accent)),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(g.where,
                                       style: TextStyle(
-                                          color: g.accent,
+                                          color: (g.accent ??
+                                              context.colors.accent),
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700,
                                           height: 1.25)),
@@ -223,7 +226,7 @@ class _Game {
     required this.title,
     required this.body,
     required this.where,
-    required this.accent,
+    this.accent,
   });
   final IconData icon;
   final String title;
@@ -231,5 +234,7 @@ class _Game {
 
   /// Desde dónde se lanza este juego (evita que el listado sea decorativo).
   final String where;
-  final Color accent;
+
+  /// Null = acento del tema.
+  final Color? accent;
 }

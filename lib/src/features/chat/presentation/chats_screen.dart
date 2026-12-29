@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/app_store_validation_config.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/attra_colors.dart';
+import '../../../widgets/attra_buttons.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_editorial.dart';
 import '../../connection_lab/presentation/conversation_games_screen.dart';
 import '../../connection_lab/presentation/demo_challenge_screen.dart';
@@ -29,6 +31,7 @@ import '../data/reply_suggestion_service.dart';
 import '../domain/chat.dart';
 import '../domain/chat_message.dart';
 import 'chat_detail_screen.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Seccion "Chats": arriba los matches nuevos (sin conversacion de texto aun),
 /// abajo las conversaciones activas ordenadas por ultimo mensaje.
@@ -275,7 +278,7 @@ class ChatsScreen extends StatelessWidget {
       currentUid: currentUid,
       builder: (BuildContext context, AsyncSnapshot<List<Chat>> snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AttraWaiting());
         }
         // Bloqueados y matches deshechos fuera, para los dos (ver
         // Chat.isListed). El repositorio ya los quita; se repite aquí porque
@@ -837,9 +840,13 @@ class _ChatsEmpty extends StatelessWidget {
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
         children: <Widget>[
-          Icon(Icons.auto_awesome, size: 32, color: theme.colorScheme.primary),
+          const Center(
+            child: MercuryArrival(
+              child: MercuryImage(MercuryPiece.charla, size: 176),
+            ),
+          ),
           const SizedBox(height: 14),
-          Text('Aún no hay conversaciones. Empieza por un reto',
+          Text('Aún no hay chats. Empieza por un reto',
               textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(
@@ -880,8 +887,9 @@ class _ChatsEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.forum_outlined,
-                size: 56, color: theme.colorScheme.primary),
+            const MercuryArrival(
+              child: MercuryImage(MercuryPiece.charla, size: 176),
+            ),
             const SizedBox(height: 16),
             Text('Aún no tienes matches', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -921,8 +929,7 @@ class _EmptyAction extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.touchTarget),
       child: primary
-          ? FilledButton.icon(
-              onPressed: onTap, icon: Icon(icon), label: Text(label))
+          ? AttraPrimaryButton(label: label, icon: icon, onPressed: onTap)
           : OutlinedButton.icon(
               onPressed: onTap,
               icon: Icon(icon, color: theme.colorScheme.primary),

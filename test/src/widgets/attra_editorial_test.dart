@@ -1,4 +1,5 @@
 import 'package:attra/src/theme/app_theme.dart';
+import 'package:attra/src/widgets/attra_alive.dart';
 import 'package:attra/src/widgets/attra_buttons.dart';
 import 'package:attra/src/widgets/attra_editorial.dart';
 import 'package:flutter/material.dart';
@@ -113,7 +114,7 @@ void main() {
     await tester.tap(find.text('Guardar cambios'));
     expect(actions, 0);
     expect(find.text('Guardar cambios'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(AttraSpinner), findsNothing);
     expect(tester.binding.transientCallbackCount, 0);
   });
 }

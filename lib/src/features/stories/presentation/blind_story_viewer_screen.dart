@@ -9,6 +9,8 @@ import '../../feed/domain/rewind_policy.dart';
 import '../domain/story.dart';
 import '../domain/story_composer.dart';
 import 'blind_wall_controller.dart';
+import '../../../widgets/attra_alive.dart';
+import '../../../widgets/attra_mercury.dart';
 
 /// Visor A CIEGAS a pantalla completa: Discover por dentro.
 ///
@@ -548,7 +550,7 @@ class _BlindStoryViewerScreenState extends State<BlindStoryViewerScreen>
     return Scaffold(
       backgroundColor: Colors.black,
       body: person == null
-          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+          ? const Center(child: AttraWaiting(tone: MercuryTone.pearl))
           : GestureDetector(
               onHorizontalDragUpdate: _onDragUpdate,
               onHorizontalDragEnd: _onDragEnd,
@@ -654,8 +656,7 @@ class _BlindStoryViewerScreenState extends State<BlindStoryViewerScreen>
                   fit: BoxFit.cover,
                   placeholder: (BuildContext context, String url) =>
                       const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
-                  ),
+                          child: AttraWaiting(tone: MercuryTone.pearl)),
                   errorWidget:
                       (BuildContext context, String url, Object error) =>
                           const Center(
@@ -670,8 +671,7 @@ class _BlindStoryViewerScreenState extends State<BlindStoryViewerScreen>
   Widget _videoLayer() {
     final VideoPlayerController? controller = _video;
     if (controller == null || !controller.value.isInitialized) {
-      return const Center(
-          child: CircularProgressIndicator(color: Colors.white));
+      return const Center(child: AttraWaiting(tone: MercuryTone.pearl));
     }
     return FittedBox(
       fit: BoxFit.cover,
@@ -843,7 +843,7 @@ class _BlindStoryViewerScreenState extends State<BlindStoryViewerScreen>
               key: const ValueKey<String>('blind-viewer-like'),
               icon: Icons.favorite_rounded,
               label: 'Me gusta',
-              color: AppColors.attraRed,
+              color: Colors.white,
               onTap: _locked ? null : () => unawaited(_like()),
             ),
           ),

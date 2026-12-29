@@ -5,6 +5,7 @@ import '../data/safedate_service.dart';
 import '../domain/safe_place.dart';
 import '../domain/trusted_contact.dart';
 import 'safe_places_screen.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Hoja para crear un plan de cita segura desde el chat con un match. Recoge
 /// lugar, fecha/hora, duración prevista y a qué contactos avisar. El plan es
@@ -308,9 +309,7 @@ class _CreatePlanSheetState extends State<CreatePlanSheet> {
                 onPressed: _busy ? null : _submit,
                 icon: _busy
                     ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
+                        height: 18, width: 18, child: AttraSpinner())
                     : const Icon(Icons.check),
                 label: Text(_busy ? 'Creando…' : 'Crear plan'),
               ),

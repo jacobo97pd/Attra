@@ -4,6 +4,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../domain/connection_samples.dart';
 import 'lab_widgets.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Anti-Ghosting Coach: reads simple conversation signals (balance, momentum,
 /// interest) and suggests the next healthy action. Uses rule-based analysis so
@@ -79,12 +80,12 @@ class AntiGhostingCoachScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           LabCard(
-            accent: AppColors.attraRed,
+            accent: context.colors.accent,
             child: _Line(
               icon: Icons.tips_and_updates_rounded,
               title: 'Suggested next action',
               body: r.suggestedAction,
-              accent: AppColors.attraRed,
+              accent: context.colors.accent,
             ),
           ),
           const SizedBox(height: 16),
@@ -136,15 +137,7 @@ class _MeterCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: score / 100,
-              minHeight: 7,
-              backgroundColor: context.colors.surfaceLine,
-              color: accent,
-            ),
-          ),
+          MercuryProgress(value: score / 100),
           const SizedBox(height: 8),
           Text(body,
               style:

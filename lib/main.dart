@@ -4,12 +4,16 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'app_init_error.dart';
+import 'src/widgets/attra_mercury.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
-    await _initializeFirebase();
+    await Future.wait<void>(<Future<void>>[
+      _initializeFirebase(),
+      Mercury.load(),
+    ]);
     runApp(const AttraApp());
   } catch (error) {
     runApp(AppInitErrorApp(error: error.toString()));

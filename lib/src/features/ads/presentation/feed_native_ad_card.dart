@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../widgets/attra_buttons.dart';
 import '../data/ads_service.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Card de anuncio NATIVO en el feed (estilo Tinder). Plantilla de AdMob
 /// estilada con los colores de marca + etiqueta "Patrocinado" (Play Store exige
@@ -46,8 +46,8 @@ class _FeedNativeAdCardState extends State<FeedNativeAdCard> {
         mainBackgroundColor: context.colors.surface,
         cornerRadius: 18,
         callToActionTextStyle: NativeTemplateTextStyle(
-          textColor: Colors.white,
-          backgroundColor: AppColors.attraRed,
+          textColor: context.colors.onAccent,
+          backgroundColor: context.colors.accent,
           style: NativeTemplateFontStyle.bold,
           size: 15,
         ),
@@ -129,8 +129,7 @@ class _FeedNativeAdCardState extends State<FeedNativeAdCard> {
                   : Container(
                       color: context.colors.surface,
                       alignment: Alignment.center,
-                      child: const CircularProgressIndicator(
-                          color: AppColors.attraRed),
+                      child: AttraSpinner(color: context.colors.accent),
                     ),
             ),
           ),

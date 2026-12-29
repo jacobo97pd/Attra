@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../domain/closure_templates.dart';
 
@@ -104,16 +103,16 @@ class _CloseConversationSheetState extends State<CloseConversationSheet> {
                   height: 52,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.attraRed,
+                      backgroundColor: context.colors.accent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                     onPressed: _canSend ? _confirm : null,
-                    child: const Text(
+                    child: Text(
                       'Enviar y cerrar',
                       style: TextStyle(
-                          color: Colors.white,
+                          color: context.colors.onAccent,
                           fontSize: 15,
                           fontWeight: FontWeight.w700),
                     ),
@@ -138,7 +137,7 @@ class _CloseConversationSheetState extends State<CloseConversationSheet> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: selected
-            ? AppColors.attraRed.withValues(alpha: 0.10)
+            ? context.colors.accent.withValues(alpha: 0.10)
             : context.colors.surfaceHigh,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
@@ -150,7 +149,7 @@ class _CloseConversationSheetState extends State<CloseConversationSheet> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selected
-                    ? AppColors.attraRed.withValues(alpha: 0.5)
+                    ? context.colors.accent.withValues(alpha: 0.5)
                     : context.colors.surfaceLine,
               ),
             ),
@@ -162,8 +161,9 @@ class _CloseConversationSheetState extends State<CloseConversationSheet> {
                       ? Icons.radio_button_checked_rounded
                       : Icons.radio_button_unchecked_rounded,
                   size: 20,
-                  color:
-                      selected ? AppColors.attraRed : context.colors.textMuted,
+                  color: selected
+                      ? context.colors.accent
+                      : context.colors.textMuted,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

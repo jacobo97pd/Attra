@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 
 /// Respuesta al follow-up post-cita (Attra Clear §6). El `wire` coincide con el
@@ -98,7 +97,7 @@ class _Option extends StatelessWidget {
                   child: Text(answer.label,
                       style: TextStyle(
                         color: danger
-                            ? AppColors.coral
+                            ? context.colors.accent
                             : context.colors.textPrimary,
                         fontWeight: FontWeight.w700,
                       )),

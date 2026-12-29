@@ -155,12 +155,23 @@ flutter:
         - asset: assets/fonts/manrope/Manrope-Variable.ttf
   assets:
     - assets/fonts/manrope/OFL.txt
-    - assets/images/
+    # Una a una: la carpeta guarda también originales pesados que no se usan.
+    - assets/images/ATTRA.png
+    - assets/images/attra_mark.png
+    - assets/images/Cena.png
+    - assets/images/cine.png
+    - assets/images/deportes.png
+    - assets/images/disco.png
+    - assets/images/paisaje.png
+    - assets/images/pintura.png
+    - assets/mercurio/
     - assets/geo/countries.json
     - assets/geo/country_names.json
     - assets/geo/cities/
     - assets/geo/coords/
     - assets/login/
+  shaders:
+    - shaders/mercurio.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

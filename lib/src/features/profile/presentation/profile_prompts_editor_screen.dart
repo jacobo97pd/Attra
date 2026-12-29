@@ -8,6 +8,7 @@ import '../../../widgets/attra_buttons.dart';
 import '../../../widgets/attra_states.dart';
 import '../domain/profile_prompt.dart';
 import '../domain/profile_prompt_catalog.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Flag para la futura mejora de respuestas con IA (Pro). Oculto hasta que el
 /// servicio exista; al activarse mostrará el botón "Mejorar con IA".
@@ -175,15 +176,12 @@ class _ProfilePromptsEditorScreenState
           if (_saving)
             const Padding(
               padding: EdgeInsets.only(right: AppSpacing.lg),
-              child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
+              child: SizedBox(width: 18, height: 18, child: AttraSpinner()),
             ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: AttraWaiting())
           : ListView(
               padding: AppSpacing.screen,
               children: <Widget>[

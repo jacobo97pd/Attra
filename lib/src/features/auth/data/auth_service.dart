@@ -223,7 +223,7 @@ class AuthService {
         timeout: const Duration(seconds: 60),
       );
 
-      return completer.future.timeout(
+      return await completer.future.timeout(
         const Duration(seconds: 75),
         onTimeout: () {
           throw const AuthFailure(

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../widgets/attra_motion.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../data/spark_service.dart';
 import '../domain/spark_session.dart';
@@ -160,13 +159,12 @@ class _SparkBar extends StatelessWidget {
           decoration: BoxDecoration(
             color: context.colors.surfaceHigh,
             borderRadius: BorderRadius.circular(999),
-            border:
-                Border.all(color: AppColors.attraRed.withValues(alpha: 0.35)),
+            border: Border.all(
+                color: context.colors.accent.withValues(alpha: 0.35)),
           ),
           child: Row(
             children: <Widget>[
-              const Icon(Icons.bolt_rounded,
-                  size: 18, color: AppColors.attraRed),
+              Icon(Icons.bolt_rounded, size: 18, color: context.colors.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -184,7 +182,7 @@ class _SparkBar extends StatelessWidget {
                 TextButton(
                   onPressed: onCta,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.attraRed,
+                    foregroundColor: context.colors.accent,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     minimumSize: const Size(0, 32),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,

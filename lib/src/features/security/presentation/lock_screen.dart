@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../security/app_lock_controller.dart';
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import 'pin_pad.dart';
 
@@ -82,8 +81,8 @@ class _LockScreenState extends State<LockScreen> {
                               child: Column(
                             children: <Widget>[
                               const Spacer(flex: 2),
-                              const Icon(Icons.lock_rounded,
-                                  size: 44, color: AppColors.attraRed),
+                              Icon(Icons.lock_rounded,
+                                  size: 44, color: context.colors.accent),
                               const SizedBox(height: 18),
                               Text(
                                 _error ? 'PIN incorrecto' : 'Introduce tu PIN',

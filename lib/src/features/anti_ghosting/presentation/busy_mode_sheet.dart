@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 
 /// Resultado al activar el modo ocupado.
@@ -85,8 +84,8 @@ class _BusyModeSheetState extends State<BusyModeSheet> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Icon(Icons.bedtime_outlined,
-                      color: AppColors.attraRed, size: 22),
+                  Icon(Icons.bedtime_outlined,
+                      color: context.colors.accent, size: 22),
                   const SizedBox(width: 8),
                   Text('Modo ocupado',
                       style: theme.textTheme.titleLarge
@@ -137,22 +136,22 @@ class _BusyModeSheetState extends State<BusyModeSheet> {
                   'Verán que estás en modo ocupado en el chat.',
                   style: TextStyle(color: context.colors.textSecondary),
                 ),
-                activeThumbColor: AppColors.attraRed,
+                activeThumbColor: context.colors.accent,
               ),
               const SizedBox(height: 6),
               SizedBox(
                 height: 52,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.attraRed,
+                    backgroundColor: context.colors.accent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   onPressed: _until == null ? null : _confirm,
-                  child: const Text('Activar modo ocupado',
+                  child: Text('Activar modo ocupado',
                       style: TextStyle(
-                          color: Colors.white,
+                          color: context.colors.onAccent,
                           fontSize: 15,
                           fontWeight: FontWeight.w700)),
                 ),
@@ -186,7 +185,7 @@ class _ChoiceChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected
-          ? AppColors.attraRed.withValues(alpha: 0.14)
+          ? context.colors.accent.withValues(alpha: 0.14)
           : context.colors.surfaceHigh,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
@@ -198,14 +197,15 @@ class _ChoiceChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected
-                  ? AppColors.attraRed.withValues(alpha: 0.5)
+                  ? context.colors.accent.withValues(alpha: 0.5)
                   : context.colors.surfaceLine,
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? AppColors.attraRed : context.colors.textPrimary,
+              color:
+                  selected ? context.colors.accent : context.colors.textPrimary,
               fontWeight: FontWeight.w700,
               fontSize: 13.5,
             ),

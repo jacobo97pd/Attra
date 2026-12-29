@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../widgets/attra_motion.dart';
@@ -102,8 +101,8 @@ class _IntroAudioPlayerState extends State<IntroAudioPlayer> {
                 if (widget.label != null) ...<Widget>[
                   Row(
                     children: <Widget>[
-                      const Icon(Icons.graphic_eq_rounded,
-                          size: 14, color: AppColors.attraRed),
+                      Icon(Icons.graphic_eq_rounded,
+                          size: 14, color: context.colors.accent),
                       const SizedBox(width: 6),
                       Text(widget.label!,
                           style: theme.textTheme.bodySmall
@@ -132,7 +131,7 @@ class _IntroAudioPlayerState extends State<IntroAudioPlayer> {
                             value: value,
                             minHeight: 4,
                             backgroundColor: context.colors.surfaceLine,
-                            color: AppColors.attraRed,
+                            color: context.colors.accent,
                           ),
                         ),
                         const SizedBox(height: 5),

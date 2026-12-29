@@ -11,6 +11,7 @@ import '../../profile/domain/profile_summary.dart';
 import '../data/friend_group_service.dart';
 import '../data/social_discovery_service.dart';
 import '../domain/friend_group.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Modo Amigos — pantalla de grupos/planes: mis grupos + recomendados por
 /// ciudad/intereses. Crear, solicitar unirse y (si eres creador) gestionar
@@ -133,7 +134,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
             ),
           ),
           SafeArea(
-            child: RefreshIndicator(
+            child: AttraRefresh(
               onRefresh: () async => _refresh(),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
@@ -188,9 +189,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
                       if (snap.connectionState == ConnectionState.waiting) {
                         return const Padding(
                           padding: EdgeInsets.all(16),
-                          child: Center(
-                              child: CircularProgressIndicator(
-                                  color: AppColors.attraRed)),
+                          child: Center(child: AttraWaiting()),
                         );
                       }
                       if (snap.hasError) {
@@ -305,16 +304,16 @@ class _RoundAddButton extends StatelessWidget {
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: <Widget>[
-          const Positioned(
+          Positioned(
               right: 2,
               top: 0,
               child: Icon(Icons.auto_awesome,
-                  size: 14, color: AppColors.attraRed)),
-          const Positioned(
+                  size: 14, color: context.colors.accent)),
+          Positioned(
               left: 4,
               bottom: 8,
               child: Icon(Icons.auto_awesome,
-                  size: 10, color: AppColors.attraRed)),
+                  size: 10, color: context.colors.accent)),
           Container(
             width: 62,
             height: 62,
@@ -389,7 +388,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
-        Icon(icon, color: AppColors.attraRed, size: filledIcon ? 22 : 24),
+        Icon(icon, color: context.colors.accent, size: filledIcon ? 22 : 24),
         const SizedBox(width: 10),
         Text(title,
             style: const TextStyle(
@@ -397,14 +396,14 @@ class _SectionHeader extends StatelessWidget {
                 fontSize: 20,
                 fontWeight: FontWeight.w800)),
         const Spacer(),
-        const Row(
+        Row(
           children: <Widget>[
             Text('Ver todos',
                 style: TextStyle(
-                    color: AppColors.attraRed,
+                    color: context.colors.accent,
                     fontSize: 13,
                     fontWeight: FontWeight.w600)),
-            Icon(Icons.chevron_right, size: 18, color: AppColors.attraRed),
+            Icon(Icons.chevron_right, size: 18, color: context.colors.accent),
           ],
         ),
       ],
@@ -442,7 +441,7 @@ class _MyGroupTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: admin
-            ? AppColors.attraRed.withValues(alpha: 0.06)
+            ? context.colors.accent.withValues(alpha: 0.06)
             : AppColors.surface,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
@@ -454,7 +453,7 @@ class _MyGroupTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
                   color: admin
-                      ? AppColors.attraRed.withValues(alpha: 0.8)
+                      ? context.colors.accent.withValues(alpha: 0.8)
                       : AppColors.surfaceLine),
             ),
             child: Row(
@@ -491,7 +490,7 @@ class _MyGroupTile extends StatelessWidget {
                 _MiniAvatars(count: group.memberCount),
                 const SizedBox(width: 8),
                 Icon(Icons.check_circle_outline,
-                    color: AppColors.attraRed.withValues(alpha: 0.9)),
+                    color: context.colors.accent.withValues(alpha: 0.9)),
               ],
             ),
           ),
@@ -563,11 +562,11 @@ class _MetaLine extends StatelessWidget {
   Widget build(BuildContext context) {
     const TextStyle base =
         TextStyle(color: AppColors.textSecondary, fontSize: 13);
-    Widget dot() => const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 6),
+    Widget dot() => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Text('·',
               style: TextStyle(
-                  color: AppColors.attraRed,
+                  color: context.colors.accent,
                   fontSize: 15,
                   fontWeight: FontWeight.w600)),
         );
@@ -602,12 +601,12 @@ class _RolePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.attraRed.withValues(alpha: 0.14),
+        color: context.colors.accent.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(label,
-          style: const TextStyle(
-              color: AppColors.attraRed,
+          style: TextStyle(
+              color: context.colors.accent,
               fontSize: 11.5,
               fontWeight: FontWeight.w700)),
     );
@@ -652,12 +651,12 @@ class _MiniAvatars extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.attraRed,
+                  color: context.colors.accent,
                   border: Border.all(color: AppColors.surface, width: 2),
                 ),
                 child: Text('+$extra',
-                    style: const TextStyle(
-                        color: Colors.white,
+                    style: TextStyle(
+                        color: context.colors.onAccent,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700)),
               ),
@@ -849,14 +848,14 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                             child: Container(
                               padding: const EdgeInsets.all(5),
                               decoration: BoxDecoration(
-                                color: AppColors.attraRed,
+                                color: context.colors.accent,
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                     color: theme.scaffoldBackgroundColor,
                                     width: 2),
                               ),
-                              child: const Icon(Icons.camera_alt_rounded,
-                                  size: 14, color: Colors.white),
+                              child: Icon(Icons.camera_alt_rounded,
+                                  size: 14, color: context.colors.onAccent),
                             ),
                           ),
                         ),
@@ -1209,14 +1208,14 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                           child: Container(
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
-                              color: AppColors.attraRed,
+                              color: context.colors.accent,
                               shape: BoxShape.circle,
                               border: Border.all(
                                   color: theme.scaffoldBackgroundColor,
                                   width: 2),
                             ),
-                            child: const Icon(Icons.camera_alt_rounded,
-                                size: 14, color: Colors.white),
+                            child: Icon(Icons.camera_alt_rounded,
+                                size: 14, color: context.colors.onAccent),
                           ),
                         ),
                       ],

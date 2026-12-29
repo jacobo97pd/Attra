@@ -4,6 +4,7 @@ import '../theme/attra_colors.dart';
 import '../theme/app_spacing.dart';
 import 'attra_buttons.dart';
 import 'attra_editorial.dart';
+import 'attra_mercury.dart';
 
 /// Estado vacío reutilizable: contenido legible y una salida clara.
 class AttraEmptyState extends StatelessWidget {
@@ -14,9 +15,14 @@ class AttraEmptyState extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.piece,
   });
 
   final IconData icon;
+
+  /// Objeto de mercurio en lugar del icono. Los errores siguen con icono: ahí
+  /// lo primero es entender qué ha pasado.
+  final MercuryPiece? piece;
   final String title;
   final String? message;
   final String? actionLabel;
@@ -31,7 +37,10 @@ class AttraEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 32, color: context.colors.textSecondary),
+            if (piece != null)
+              MercuryArrival(child: MercuryImage(piece!, size: 168))
+            else
+              Icon(icon, size: 32, color: context.colors.textSecondary),
             const SizedBox(height: AppSpacing.lg),
             Text(title,
                 style: theme.textTheme.titleLarge, textAlign: TextAlign.center),

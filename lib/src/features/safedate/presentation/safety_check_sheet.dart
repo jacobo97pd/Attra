@@ -3,6 +3,7 @@ import '../../../theme/attra_colors.dart';
 
 import '../data/safedate_service.dart';
 import '../domain/conversation_risk.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Revisión de seguridad de una conversación (Fase 6). Pide consentimiento
 /// explícito, llama al backend (ventana pequeña + PII redactada) y muestra
@@ -22,7 +23,7 @@ class SafetyCheckSheet {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => const Center(child: AttraWaiting()),
     );
     ConversationRiskResult? result;
     String? error;

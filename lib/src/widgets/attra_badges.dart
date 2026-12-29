@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/attra_colors.dart';
+import 'attra_mercury.dart';
 
 /// A readable, tonal label. Champagne is reserved for a meaningful distinction.
 class AttraLabel extends StatelessWidget {
@@ -104,7 +105,7 @@ class AttraCoin extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Icon(Icons.star, size: 15, color: AppColors.gold),
+                  const MercuryImage(MercuryPiece.moneda, size: 22),
                   const SizedBox(width: 6),
                   Flexible(
                       child: Text('$balance',

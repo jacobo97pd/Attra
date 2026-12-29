@@ -12,6 +12,7 @@ import 'package:attra/src/features/profile/domain/profile_state.dart';
 import 'package:attra/src/features/profile/presentation/profile_view_screen.dart';
 import 'package:attra/src/features/tutorial/presentation/tutorial_screen.dart';
 import 'package:attra/src/theme/app_theme.dart';
+import 'package:attra/src/widgets/attra_mercury.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,7 @@ void main() {
   setUp(() => store = IapService(iap: _NoStore()));
   tearDown(() => store.dispose());
   setUpAll(() async {
+    await Mercury.load();
     final FontLoader display = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/manrope/Manrope-Variable.ttf'));
     await display.load();
@@ -65,9 +67,11 @@ void main() {
           }),
         ),
   };
-  for (final (String name, Size size) in <(String, Size)>[
-    ('phone', const Size(390, 844)),
-    ('tablet', const Size(1024, 768)),
+  for (final (String name, Size size, ThemeData theme)
+      in <(String, Size, ThemeData)>[
+    ('phone', const Size(390, 844), AppTheme.dark),
+    ('phone-light', const Size(390, 844), AppTheme.light),
+    ('tablet', const Size(1024, 768), AppTheme.dark),
   ]) {
     for (final MapEntry<String, Widget Function()> screen in screens.entries) {
       testWidgets('${screen.key} stays usable on $name',
@@ -80,7 +84,7 @@ void main() {
         await tester.pumpWidget(RepaintBoundary(
           key: boundary,
           child: MaterialApp(
-            theme: AppTheme.dark,
+            theme: theme,
             debugShowCheckedModeBanner: false,
             builder: (BuildContext context, Widget? child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -90,9 +94,11 @@ void main() {
           ),
         ));
         await tester.pumpAndSettle();
-        await tester.runAsync(() => precacheImage(
-            const AssetImage('assets/images/ATTRA.png'),
-            boundary.currentContext!));
+        await tester.runAsync(() async {
+          for (final Element e in find.byType(Image).evaluate()) {
+            await precacheImage((e.widget as Image).image, e);
+          }
+        });
         await tester.pumpAndSettle();
         const String output = String.fromEnvironment('ATTRA_REVIEW_OUTPUT');
         if (output.isNotEmpty) {

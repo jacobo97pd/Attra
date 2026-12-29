@@ -4,6 +4,8 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../domain/connection_samples.dart';
 import 'lab_widgets.dart';
+import '../../../widgets/attra_attraction.dart';
+import '../../../widgets/attra_mercury.dart';
 
 /// AI Compatibility Insights: shows a headline score AND the human reasons
 /// behind it (never just a percentage). Uses real interests/intent when
@@ -43,39 +45,23 @@ class AiCompatibilityScreen extends StatelessWidget {
         children: <Widget>[
           const LabAiChip(label: 'AI compatibility'),
           const SizedBox(height: 16),
-          // Score ring.
+          // Cuanto más alta, más juntas están las dos gotas.
           Center(
-            child: SizedBox(
-              width: 150,
-              height: 150,
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  SizedBox(
-                    width: 150,
-                    height: 150,
-                    child: CircularProgressIndicator(
-                      value: r.score / 100,
-                      strokeWidth: 12,
-                      backgroundColor: context.colors.surfaceLine,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.aiViolet),
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text('${r.score}%',
-                          style: theme.textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                      Text('compatible',
-                          style: TextStyle(color: context.colors.textMuted)),
-                    ],
-                  ),
-                ],
-              ),
+            child: AttraAttraction(
+              scene: AttractionScene.approach,
+              progress: r.score / 100,
+              formsOnEntry: true,
+              height: 128,
+              tone: MercuryTone.onSurface(context),
             ),
           ),
+          Text('${r.score}%',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineMedium
+                  ?.copyWith(fontWeight: FontWeight.w600)),
+          Text('compatible',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.colors.textMuted)),
           const SizedBox(height: 20),
           Text(
             who.isEmpty

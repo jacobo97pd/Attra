@@ -42,7 +42,7 @@ void main() {
     await tester.tap(find.text('Abrir match'));
     await tester.pumpAndSettle();
 
-    final Finder matchTitle = find.text('A ti y a Alex les gusta mutuamente');
+    final Finder matchTitle = find.text('Alex y tú os gustáis');
     Finder zoom() => find.ancestor(
           of: matchTitle,
           matching: find.byType(ScaleTransition),

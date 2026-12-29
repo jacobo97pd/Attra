@@ -1,47 +1,50 @@
 import 'package:flutter/material.dart';
 
+import '../../../widgets/attra_attraction.dart';
 import '../../../widgets/attra_backgrounds.dart';
-import '../../../widgets/attra_loader.dart';
 
 /// Pantalla de arranque: se ve mientras se resuelve la sesión.
 ///
-/// Usa [AttraLogoLoader], el MISMO "logo respirando" de los overlays de subida
-/// (foto, vídeo...). Antes el splash metía el símbolo en una tarjeta con
-/// borde y sombra fija: quedaba como una miniatura recortada, no como la
-/// marca. Al reutilizar el loader de marca, el primer y el enésimo "cargando"
-/// de la app se ven igual, y cualquier retoque futuro del loader (tamaño,
-/// velocidad, halo) se aplica aquí sin tocar nada.
-class SplashScreen extends StatefulWidget {
+/// Una gota se abre hasta ser la Λ y, mientras dura la espera, sus gotas
+/// pequeñas dan vueltas. Al llegar desde el acceso continúa donde lo dejó el
+/// código: las seis cifras ya se habían fundido en una sola gota.
+class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
-  bool _didPrecacheLogo = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_didPrecacheLogo) return;
-    _didPrecacheLogo = true;
-    precacheImage(const AssetImage('assets/images/ATTRA.png'), context);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: AttraGradientBackground(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        child: Center(
-          child: AttraLogoLoader(
-            size: 108,
-            label: 'Conexiones que importan',
+  Widget build(BuildContext context) => Scaffold(
+        body: AttraGradientBackground(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          child: Center(
+            child: Semantics(
+              label: 'Cargando. Conexiones que importan',
+              liveRegion: true,
+              child: const ExcludeSemantics(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    AttraAttraction(
+                      scene: AttractionScene.brand,
+                      waiting: true,
+                      formsOnEntry: true,
+                      height: 190,
+                    ),
+                    SizedBox(height: 18),
+                    Text(
+                      'Conexiones que importan',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

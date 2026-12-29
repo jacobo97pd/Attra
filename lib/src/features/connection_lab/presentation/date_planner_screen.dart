@@ -108,7 +108,7 @@ class DatePlannerScreen extends StatelessWidget {
                   ?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           LabCard(
-            accent: AppColors.attraRed,
+            accent: context.colors.accent,
             child: Text('"$message"',
                 style: TextStyle(
                     color: context.colors.textPrimary,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -9,9 +10,11 @@ import 'package:record/record.dart';
 
 import '../../../../core/config/app_store_validation_config.dart';
 import '../../../theme/app_spacing.dart';
+import '../../../widgets/attra_attraction.dart';
 import '../../../widgets/attra_editorial.dart';
 import '../../../widgets/attra_image.dart';
 import '../../../widgets/attra_loader.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_motion.dart';
 
 import '../../chat_game/domain/chat_game.dart';
@@ -58,6 +61,7 @@ import '../domain/chat_message.dart';
 import '../domain/reply_suggestion_policy.dart';
 import 'date_proposal_sheet.dart';
 import 'voice_note_bubble.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Pantalla de conversacion: cabecera con el otro perfil, lista de mensajes
 /// (incluida la card de contexto si el match nacio de un comentario a foto),
@@ -208,6 +212,23 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   /// Últimos mensajes vistos por el stream (para analizar la conversación real
   /// desde el coach anti-ghosting, sin volver a leer de red).
   List<ChatMessage> _lastMessages = const <ChatMessage>[];
+
+  /// Cuánto habéis hablado los DOS: un monólogo no acerca las gotas.
+  final ValueNotifier<double> _bond = ValueNotifier<double>(0);
+
+  void _measureBond(List<ChatMessage> messages) {
+    final int mine = messages
+        .where((ChatMessage m) => m.senderId == widget.currentUid)
+        .length;
+    final int theirs = messages
+        .where((ChatMessage m) => m.senderId == widget.other.uid)
+        .length;
+    final double bond = (math.min(mine, theirs) / 6).clamp(0.0, 1.0);
+    if (bond == _bond.value) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _bond.value = bond;
+    });
+  }
 
   /// Journey derivado del chat (Fase 8) + si el usuario ocultó la card.
   MatchJourney? _journey;
@@ -366,6 +387,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   @override
   void dispose() {
+    _bond.dispose();
     _recordTimer?.cancel();
     _gameTicker?.cancel();
     _gameSub?.cancel();
@@ -1607,20 +1629,25 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           onTap: _canOpenProfile ? _openProfile : null,
           child: Row(
             children: <Widget>[
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: context.colors.surfaceHigh,
-                foregroundColor: context.colors.textPrimary,
-                backgroundImage: widget.other.photoUrl.isNotEmpty
-                    ? CachedNetworkImageProvider(widget.other.photoUrl)
-                    : null,
-                child: widget.other.photoUrl.isEmpty
-                    ? Text(widget.other.displayName.isNotEmpty
-                        ? widget.other.displayName[0].toUpperCase()
-                        : '?')
-                    : null,
+              ValueListenableBuilder<double>(
+                valueListenable: _bond,
+                builder: (BuildContext context, double bond, Widget? avatar) =>
+                    AttraBond(bond: bond, child: avatar!),
+                child: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: context.colors.surfaceHigh,
+                  foregroundColor: context.colors.textPrimary,
+                  backgroundImage: widget.other.photoUrl.isNotEmpty
+                      ? CachedNetworkImageProvider(widget.other.photoUrl)
+                      : null,
+                  child: widget.other.photoUrl.isEmpty
+                      ? Text(widget.other.displayName.isNotEmpty
+                          ? widget.other.displayName[0].toUpperCase()
+                          : '?')
+                      : null,
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(widget.other.displayName,
                     overflow: TextOverflow.ellipsis,
@@ -1831,10 +1858,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           );
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AttraWaiting());
         }
         final List<ChatMessage> messages = snapshot.data ?? <ChatMessage>[];
         _lastMessages = messages;
+        _measureBond(messages);
 
         // Cuenta de mensajes "reales" (texto/media/propuesta), cacheada para
         // detectar el primer mensaje (conversationStarted). No requiere setState.
@@ -1882,11 +1910,28 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             .toList(growable: false);
 
         if (messages.isEmpty && pending.isEmpty) {
-          return const Center(
+          return Center(
             child: SingleChildScrollView(
-              padding: EdgeInsets.all(32),
-              child: Text('Aún no hay mensajes. Saluda 👋',
-                  textAlign: TextAlign.center),
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                children: <Widget>[
+                  // Tu gota se va acercando según escribes el primer mensaje.
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _input,
+                    builder: (BuildContext context, TextEditingValue v, _) =>
+                        AttraAttraction(
+                      scene: AttractionScene.approach,
+                      progress: math.min(1, v.text.trim().length / 24),
+                      formsOnEntry: true,
+                      height: 128,
+                      tone: MercuryTone.onSurface(context),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Aún no hay mensajes. Saluda 👋',
+                      textAlign: TextAlign.center),
+                ],
+              ),
             ),
           );
         }
@@ -2127,7 +2172,7 @@ class _ChatGameBubbleState extends State<_ChatGameBubble> {
 
     final Widget header = Row(
       children: <Widget>[
-        const Icon(Icons.bolt_rounded, color: AppColors.attraRed, size: 20),
+        Icon(Icons.bolt_rounded, color: context.colors.accent, size: 20),
         const SizedBox(width: 8),
         Text(
             s.mode.isCoffee
@@ -2185,12 +2230,13 @@ class _ChatGameBubbleState extends State<_ChatGameBubble> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.attraRed,
+                color: context.colors.accent,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text('$mm:$ss',
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800)),
+                  style: TextStyle(
+                      color: context.colors.onAccent,
+                      fontWeight: FontWeight.w800)),
             ),
           ]),
           const SizedBox(height: 10),
@@ -2456,8 +2502,8 @@ class _DoubleAnswerBubble extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.question_answer_rounded,
-                    size: 18, color: AppColors.attraRed),
+                Icon(Icons.question_answer_rounded,
+                    size: 18, color: context.colors.accent),
                 const SizedBox(width: 6),
                 Text('Doble respuesta',
                     style: theme.textTheme.titleSmall
@@ -2942,7 +2988,7 @@ class _Composer extends StatelessWidget {
       builder: (BuildContext sheetCtx) {
         Widget tile(IconData icon, String title, VoidCallback onTap) {
           return ListTile(
-            leading: Icon(icon, color: AppColors.attraRed),
+            leading: Icon(icon, color: context.colors.accent),
             title: Text(title),
             onTap: () {
               Navigator.of(sheetCtx).pop();
@@ -3068,10 +3114,7 @@ class _Composer extends StatelessWidget {
                             minHeight: AppSpacing.touchTarget),
                         icon: sending
                             ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
+                                width: 18, height: 18, child: AttraSpinner())
                             : const Icon(Icons.send),
                       )),
                 ],
@@ -3212,7 +3255,7 @@ class _BombImageBubbleState extends State<_BombImageBubble> {
                   const SizedBox(
                     width: 24,
                     height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: AttraSpinner(),
                   )
                 else
                   Icon(
@@ -3525,7 +3568,7 @@ class _SuggestionBar extends StatelessWidget {
                 ? const SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: AttraSpinner(),
                   )
                 : const Icon(Icons.auto_awesome, size: 18),
             label: Text(loading ? 'Pensando…' : '¿Te ayudo a responder?'),

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_badges.dart';
 import '../../../widgets/attra_image.dart';
 import '../../chat/data/chat_service.dart';
@@ -21,6 +22,7 @@ import '../domain/like.dart';
 import '../domain/match_flow_result.dart';
 import '../domain/user_match.dart';
 import 'match_created_dialog.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Centro de conexiones con tres bandejas inequívocas:
 ///  - Recibidos: personas que han dado like al usuario.
@@ -415,13 +417,12 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
     }
     final List<Like>? currentLikes = _receivedLikes;
     if (currentLikes == null) {
-      return const Center(
-          child: CircularProgressIndicator(color: AppColors.attraRed));
+      return const Center(child: AttraWaiting());
     }
     final List<Like> likes = currentLikes;
     if (likes.isEmpty) {
       return const _LikesEmpty(
-        icon: Icons.favorite_border,
+        piece: MercuryPiece.corazon,
         title: 'Sin likes todavía',
         subtitle: 'Cuando alguien te dé like, aparecerá aquí en grande.',
       );
@@ -505,13 +506,12 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
     }
     final List<Like>? currentLikes = _sentLikes;
     if (currentLikes == null) {
-      return const Center(
-          child: CircularProgressIndicator(color: AppColors.attraRed));
+      return const Center(child: AttraWaiting());
     }
     final List<Like> likes = currentLikes;
     if (likes.isEmpty) {
       return const _LikesEmpty(
-        icon: Icons.favorite_border_rounded,
+        piece: MercuryPiece.corazon,
         title: 'No tienes likes pendientes',
         subtitle:
             'Los perfiles a los que des like aparecerán aquí hasta que haya match.',
@@ -568,13 +568,12 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
     }
     final List<UserMatch>? currentMatches = _matches;
     if (currentMatches == null) {
-      return const Center(
-          child: CircularProgressIndicator(color: AppColors.attraRed));
+      return const Center(child: AttraWaiting());
     }
     final List<UserMatch> matches = currentMatches;
     if (matches.isEmpty) {
       return const _LikesEmpty(
-        icon: Icons.favorite_rounded,
+        piece: MercuryPiece.atraccion,
         title: 'Aún no hay match',
         subtitle:
             'Cuando os gustéis mutuamente, aparecerá aquí para empezar a chatear.',
@@ -643,10 +642,10 @@ class _LikesTabBar extends StatelessWidget {
           controller: controller,
           isScrollable: false,
           labelPadding: EdgeInsets.symmetric(horizontal: compact ? 4 : 12),
-          indicatorColor: AppColors.attraRed,
+          indicatorColor: context.colors.accent,
           indicatorWeight: 2.5,
           indicatorSize: TabBarIndicatorSize.label,
-          labelColor: AppColors.attraRed,
+          labelColor: context.colors.accent,
           unselectedLabelColor: context.colors.textSecondary,
           labelStyle: TextStyle(
             fontWeight: FontWeight.w800,
@@ -708,14 +707,14 @@ class _TabTitle extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
             padding: const EdgeInsets.symmetric(horizontal: 5),
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.attraRed,
+            decoration: BoxDecoration(
+              color: context.colors.accent,
               shape: BoxShape.circle,
             ),
             child: Text(
               '$count',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.colors.onAccent,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 height: 1,
@@ -749,7 +748,7 @@ class _LikeGridCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// Etiqueta de qué hizo esta persona.
-  ({IconData icon, String text, Color color}) get _action {
+  ({IconData icon, String text, Color color}) _action(BuildContext context) {
     if (like.type.isAttra) {
       return (
         icon: Icons.star_rounded,
@@ -761,33 +760,33 @@ class _LikeGridCard extends StatelessWidget {
       return (
         icon: Icons.auto_stories_rounded,
         text: 'Le gustó tu story',
-        color: AppColors.coral
+        color: context.colors.accent
       );
     }
     if (like.isPromptTarget) {
       return (
         icon: Icons.chat_bubble_rounded,
         text: 'Respondió a tu pregunta',
-        color: AppColors.coral
+        color: context.colors.accent
       );
     }
     if (like.isPhotoTarget) {
       return (
         icon: Icons.photo_rounded,
         text: 'Respondió a tu foto',
-        color: AppColors.coral
+        color: context.colors.accent
       );
     }
     return (
       icon: Icons.favorite_rounded,
       text: 'Te dio like',
-      color: AppColors.attraRed
+      color: context.colors.accent
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final ({IconData icon, String text, Color color}) action = _action;
+    final ({IconData icon, String text, Color color}) action = _action(context);
     final AttraBadgeKind? premiumBadge = like.type.isAttra
         ? null
         : like.senderIsPro
@@ -835,7 +834,7 @@ class _SentLikeGridCard extends StatelessWidget {
   final ProfileSummaryRepository summaries;
   final VoidCallback? onTap;
 
-  ({IconData icon, String text, Color color}) get _action {
+  ({IconData icon, String text, Color color}) _action(BuildContext context) {
     if (like.type.isAttra) {
       return (
         icon: Icons.star_rounded,
@@ -847,33 +846,33 @@ class _SentLikeGridCard extends StatelessWidget {
       return (
         icon: Icons.auto_stories_rounded,
         text: 'Like a su story',
-        color: AppColors.coral,
+        color: context.colors.accent,
       );
     }
     if (like.isPromptTarget) {
       return (
         icon: Icons.chat_bubble_rounded,
         text: 'Respuesta enviada',
-        color: AppColors.coral,
+        color: context.colors.accent,
       );
     }
     if (like.isPhotoTarget) {
       return (
         icon: Icons.photo_rounded,
         text: 'Like a su foto',
-        color: AppColors.coral,
+        color: context.colors.accent,
       );
     }
     return (
       icon: Icons.favorite_rounded,
       text: 'Like enviado',
-      color: AppColors.attraRed,
+      color: context.colors.accent,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final ({IconData icon, String text, Color color}) action = _action;
+    final ({IconData icon, String text, Color color}) action = _action(context);
     final String? photoTargetUrl =
         like.isPhotoTarget ? like.targetPhotoUrlSnapshot : null;
     return FutureBuilder<ProfileSummary>(
@@ -936,7 +935,7 @@ class _MatchGridCard extends StatelessWidget {
           compatibility: pct,
           topBadge: hasAttra
               ? (Icons.star_rounded, 'Match con Attra', AppColors.gold)
-              : (Icons.favorite_rounded, 'Es match', AppColors.attraRed),
+              : (Icons.favorite_rounded, 'Es match', context.colors.accent),
           premiumBadge: null,
           onTap: onTap,
           footer: const _ChatFooter(),
@@ -1148,8 +1147,8 @@ class _RespondFooter extends StatelessWidget {
           onPressed: onDiscard,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           style: IconButton.styleFrom(
-            backgroundColor: Colors.white.withValues(alpha: 0.12),
-            foregroundColor: Colors.white,
+            backgroundColor: context.colors.surfaceHigh,
+            foregroundColor: context.colors.textPrimary,
           ),
           icon: const Icon(Icons.close_rounded, size: 18),
         ),
@@ -1168,19 +1167,20 @@ class _PendingFooter extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
+        color: context.colors.surfaceHigh,
         borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        border: Border.all(color: context.colors.surfaceLine),
       ),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Icon(Icons.schedule_rounded, size: 14, color: Colors.white),
-          SizedBox(width: 6),
+          Icon(Icons.schedule_rounded,
+              size: 14, color: context.colors.textSecondary),
+          const SizedBox(width: 6),
           Text(
             'Esperando respuesta',
             style: TextStyle(
-              color: Colors.white,
+              color: context.colors.textSecondary,
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
             ),
@@ -1242,10 +1242,10 @@ class _ImproveProfileBanner extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.attraRed.withValues(alpha: 0.14),
+              color: context.colors.accent.withValues(alpha: 0.14),
             ),
-            child: const Icon(Icons.photo_library_rounded,
-                color: AppColors.attraRed, size: 22),
+            child: Icon(Icons.photo_library_rounded,
+                color: context.colors.accent, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -1270,9 +1270,9 @@ class _ImproveProfileBanner extends StatelessWidget {
           OutlinedButton(
             onPressed: onImprove,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.attraRed,
-              side:
-                  BorderSide(color: AppColors.attraRed.withValues(alpha: 0.6)),
+              foregroundColor: context.colors.accent,
+              side: BorderSide(
+                  color: context.colors.accent.withValues(alpha: 0.6)),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSpacing.radiusPill)),
             ),
@@ -1390,12 +1390,12 @@ class _UnlockLikesBanner extends StatelessWidget {
 
 class _LikesEmpty extends StatelessWidget {
   const _LikesEmpty({
-    required this.icon,
+    required this.piece,
     required this.title,
     required this.subtitle,
   });
 
-  final IconData icon;
+  final MercuryPiece piece;
   final String title;
   final String subtitle;
 
@@ -1403,14 +1403,15 @@ class _LikesEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 56, color: AppColors.attraRed),
+            MercuryArrival(child: MercuryImage(piece, size: 176)),
             const SizedBox(height: 16),
             Text(title,
+                textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge
                     ?.copyWith(color: context.colors.textPrimary)),
             const SizedBox(height: 8),
@@ -1439,8 +1440,8 @@ class _LikesLoadError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.error_outline_rounded,
-                size: 48, color: AppColors.attraRed),
+            Icon(Icons.error_outline_rounded,
+                size: 48, color: context.colors.accent),
             const SizedBox(height: 12),
             Text(
               'No se pudieron cargar los likes',

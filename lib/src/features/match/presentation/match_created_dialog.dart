@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../widgets/attra_buttons.dart';
 import '../../../widgets/attra_image.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_motion.dart';
 import '../../spark/data/spark_service.dart';
 import '../../spark/presentation/spark_game_screen.dart';
@@ -41,8 +41,8 @@ class MatchSparkOffer {
       matchId.isNotEmpty && currentUid.isNotEmpty && otherUid.isNotEmpty;
 }
 
-/// Pantalla "¡Es un match!" con los colores corporativos de Attra: dos fotos
-/// circulares con halo coral, intereses en común y CTAs (enviar mensaje / seguir
+/// Pantalla "¡Es un match!" de Attra: dos fotos con canto de mercurio que se
+/// acercan hasta fundirse, intereses en común y CTAs (enviar mensaje / seguir
 /// viendo). Backward compatible: mantiene `showMatchCreatedDialog`.
 Future<void> showMatchCreatedDialog(
   BuildContext context, {
@@ -183,51 +183,35 @@ class _MatchCelebrationScreen extends StatelessWidget {
           child: Column(
             children: <Widget>[
               const Spacer(flex: 2),
-              // Corazones.
-              const _HeartsTop(),
-              const SizedBox(height: 14),
-              // Título "¡Es un match!".
-              RichText(
-                textAlign: TextAlign.center,
-                text: TextSpan(
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                      color: context.colors.textPrimary,
-                      fontWeight: FontWeight.w600),
-                  children: const <TextSpan>[
-                    TextSpan(text: '¡Es un '),
-                    TextSpan(
-                        text: 'match!',
-                        style: TextStyle(color: AppColors.attraRed)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text('A ti y a $name les gusta mutuamente',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: context.colors.textSecondary)),
-              const SizedBox(height: 28),
-              // Fotos circulares con halo + badge de corazón.
               _MatchPhotos(
                 currentUserPhotoUrl: currentUserPhotoUrl,
                 matchedUserPhotoUrl: photoUrl,
                 matchedName: name,
                 hasAttra: hasAttra,
               ),
+              const SizedBox(height: 24),
+              Text('¡Es un match!',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.displayMedium),
+              const SizedBox(height: 8),
+              Text('$name y tú os gustáis',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(color: context.colors.textSecondary)),
               const SizedBox(height: 28),
               // Info rows.
               if (interests.isNotEmpty)
                 _InfoRow(
                   icon: Icons.favorite_rounded,
                   title:
-                      'Tienen ${interests.length} ${interests.length == 1 ? "interés" : "intereses"} en común',
+                      'Tenéis ${interests.length} ${interests.length == 1 ? "interés" : "intereses"} en común',
                   subtitle: _joinNatural(interests),
                 ),
               if (interests.isNotEmpty) const SizedBox(height: 14),
               const _InfoRow(
                 icon: Icons.chat_bubble_rounded,
-                title: 'Listos para comenzar a chatear',
-                subtitle: 'Conózcanse mejor y conecten 👋',
+                title: 'Ya podéis hablar',
+                subtitle: 'Un saludo sencillo basta para empezar',
               ),
               const Spacer(flex: 3),
               // CTAs.
@@ -272,33 +256,9 @@ class _MatchCelebrationScreen extends StatelessWidget {
   }
 }
 
-class _HeartsTop extends StatelessWidget {
-  const _HeartsTop();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          const Icon(Icons.favorite_rounded,
-              color: AppColors.attraRed, size: 34),
-          Positioned(
-            right: MediaQuery.of(context).size.width / 2 - 60,
-            top: 0,
-            child: const Icon(Icons.favorite_rounded,
-                color: AppColors.coral, size: 22),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Dos fotos CIRCULARES superpuestas con halo coral + badge de corazón.
-class _MatchPhotos extends StatelessWidget {
+/// Dos fotos rodeadas de mercurio: se acercan y el metal se funde en uno.
+/// La entrada dura menos de un segundo y no retrasa ninguna acción.
+class _MatchPhotos extends StatefulWidget {
   const _MatchPhotos({
     required this.currentUserPhotoUrl,
     required this.matchedUserPhotoUrl,
@@ -312,70 +272,97 @@ class _MatchPhotos extends StatelessWidget {
   final bool hasAttra;
 
   @override
+  State<_MatchPhotos> createState() => _MatchPhotosState();
+}
+
+class _MatchPhotosState extends State<_MatchPhotos>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!AttraMotion.enabledOf(context)) {
+      _c.value = 1;
+    } else if (_c.isDismissed) {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Animation<double> entrance =
-        ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
-    Widget approach(Widget child, double direction) => AnimatedBuilder(
-          animation: entrance,
-          child: child,
-          builder: (BuildContext context, Widget? child) => Transform.translate(
-            offset: Offset(
-                AttraMotion.enabledOf(context)
-                    ? direction *
-                        14 *
-                        (1 - AttraMotion.enter.transform(entrance.value))
-                    : 0,
-                0),
-            transformHitTests: false,
-            child: child,
-          ),
-        );
-    const double d = 150;
-    const double overlap = 26;
-    return SizedBox(
-      height: d + 8,
-      width: d * 2 - overlap + 8,
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          Positioned(
-            left: 0,
-            child: approach(
-                _Bubble(url: currentUserPhotoUrl, fallback: 'Tú', size: d), -1),
-          ),
-          Positioned(
-            right: 0,
-            child: approach(
-                _Bubble(
-                  url: matchedUserPhotoUrl,
-                  fallback: matchedName.isNotEmpty
-                      ? matchedName[0].toUpperCase()
-                      : '?',
-                  size: d,
+    const double ring = 11;
+    const double pad = 18;
+    // El brillo necesita aire alrededor para no cortarse en seco.
+    const double bleed = 44;
+    return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+      final double width = constraints.maxWidth.clamp(0, 342).toDouble();
+      // El cruce final entre las dos fotos, y el hueco extra al empezar.
+      final double d = ((width - pad * 2) / 1.86).clamp(96, 168).toDouble();
+      final double height = d + pad * 2;
+      final Widget mine =
+          _Bubble(url: widget.currentUserPhotoUrl, fallback: 'Tú', size: d);
+      final Widget theirs = _Bubble(
+        url: widget.matchedUserPhotoUrl,
+        fallback: widget.matchedName.isNotEmpty
+            ? widget.matchedName[0].toUpperCase()
+            : '?',
+        size: d,
+      );
+      return SizedBox(
+        width: width,
+        height: height,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (BuildContext context, _) {
+            final double t = Curves.easeOutBack.transform(_c.value);
+            final double half = d * (0.56 - 0.13 * t);
+            final Offset center = Offset(width / 2, height / 2);
+            final Offset left = center - Offset(half, 0);
+            final Offset right = center + Offset(half, 0);
+            Widget place(Offset at, Widget child) => Positioned(
+                left: at.dx - d / 2, top: at.dy - d / 2, child: child);
+            return Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Positioned(
+                  left: -bleed,
+                  right: -bleed,
+                  top: -bleed,
+                  bottom: -bleed,
+                  child: MercuryView(
+                    time: 2 + _c.value * 1.4,
+                    tone: widget.hasAttra
+                        ? MercuryTone.champagne
+                        : MercuryTone.pearl,
+                    drops: <MercuryDrop>[
+                      MercuryDrop(
+                          left + const Offset(bleed, bleed), d / 2 + ring),
+                      MercuryDrop(
+                          right + const Offset(bleed, bleed), d / 2 + ring),
+                    ],
+                    blend: 26,
+                    glow: 0.16,
+                  ),
                 ),
-                1),
-          ),
-          // Badge de corazón al centro-abajo, entre las dos fotos.
-          Positioned(
-            bottom: 0,
-            child: Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.brandGraphite,
-                border: Border.all(color: context.colors.bg, width: 3),
-              ),
-              child: Icon(
-                hasAttra ? Icons.star_rounded : Icons.favorite_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+                place(left, mine),
+                place(right, theirs),
+              ],
+            );
+          },
+        ),
+      );
+    });
   }
 }
 
@@ -388,20 +375,12 @@ class _Bubble extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final String? u = url?.trim();
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.attraRed, width: 3),
-      ),
-      child: ClipOval(
-        child: AttraImage(url: u, fallbackInitial: fallback),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: size,
+        child: ClipOval(
+          child: AttraImage(url: url?.trim(), fallbackInitial: fallback),
+        ),
+      );
 }
 
 class _InfoRow extends StatelessWidget {
@@ -425,9 +404,9 @@ class _InfoRow extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: AppColors.attraRed.withValues(alpha: 0.14),
+            color: context.colors.surfaceHigh,
           ),
-          child: Icon(icon, color: AppColors.attraRed, size: 20),
+          child: Icon(icon, color: context.colors.textPrimary, size: 20),
         ),
         const SizedBox(width: 14),
         Expanded(

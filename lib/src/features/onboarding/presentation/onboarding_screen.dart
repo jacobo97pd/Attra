@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../../widgets/attra_attraction.dart';
+import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_motion.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as img;
@@ -26,6 +28,7 @@ import '../domain/onboarding_draft.dart';
 import '../domain/voice_profile_suggestion.dart';
 import 'interested_in_picker.dart';
 import 'voice_profile_setup.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Metadatos visuales por paso (icono + etiqueta corta para el progreso).
 const List<({IconData icon, String label})> _stepMeta =
@@ -749,7 +752,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       case 'error':
       case 'denied_forever':
       case 'service_disabled':
-        return AppColors.coral;
+        return context.colors.accent;
       default:
         return context.colors.textSecondary;
     }
@@ -762,8 +765,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     if (_loadingDraft || _draft == null) {
       return const Scaffold(
         body: AttraGradientBackground(
-          child: Center(
-              child: CircularProgressIndicator(color: AppColors.attraRed)),
+          child: Center(child: AttraWaiting()),
         ),
       );
     }
@@ -972,11 +974,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.attraRed.withValues(alpha: 0.10),
+                          color: context.colors.accent.withValues(alpha: 0.10),
                           borderRadius:
                               BorderRadius.circular(AppSpacing.radiusMd),
                           border: Border.all(
-                            color: AppColors.attraRed.withValues(alpha: 0.35),
+                            color:
+                                context.colors.accent.withValues(alpha: 0.35),
                           ),
                         ),
                         child: Text(
@@ -1375,7 +1378,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     Text(
                       'Paso ${position + 1} de $total',
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.attraRed,
+                        color: context.colors.accent,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
                       ),
@@ -1390,6 +1393,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     ),
                   ],
                 ),
+              ),
+              // La misma pieza del acceso: con cada paso, más cerca.
+              AttraAttraction(
+                scene: AttractionScene.approach,
+                progress: total < 2 ? 1 : position / (total - 1),
+                waiting: _submitting,
+                height: 46,
+                tone: MercuryTone.onSurface(context),
               ),
               IconButton(
                 onPressed: _submitting ? null : widget.onLogout,
@@ -1427,15 +1438,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppColors.attraRed.withValues(alpha: 0.12),
+                  color: context.colors.accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   border: Border.all(
-                      color: AppColors.attraRed.withValues(alpha: 0.4)),
+                      color: context.colors.accent.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: <Widget>[
-                    const Icon(Icons.error_outline_rounded,
-                        color: AppColors.coral, size: 18),
+                    Icon(Icons.error_outline_rounded,
+                        color: context.colors.accent, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1976,8 +1987,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(Icons.place_rounded,
-                  size: 18, color: AppColors.attraRed),
+              Icon(Icons.place_rounded, size: 18, color: context.colors.accent),
               const SizedBox(width: 8),
               Text(
                 'Ubicacion para perfiles cercanos',
@@ -2154,8 +2164,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
               child: Column(
                 children: <Widget>[
-                  const Icon(Icons.chat_bubble_outline_rounded,
-                      size: 40, color: AppColors.attraRed),
+                  Icon(Icons.chat_bubble_outline_rounded,
+                      size: 40, color: context.colors.accent),
                   const SizedBox(height: 12),
                   Text(
                     'Aún no has añadido preguntas',

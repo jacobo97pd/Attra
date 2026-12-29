@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../theme/app_colors.dart';
+import '../../../theme/attra_colors.dart';
 
 /// Imagen preset para grupos/planes (bundled en assets). Se guarda como
 /// `asset:<ruta>` en `photoUrl`; la UI la detecta y usa Image.asset.
@@ -122,8 +123,8 @@ class _PickerBody extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => _upload(context),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.attraRed,
-                side: const BorderSide(color: AppColors.attraRed),
+                foregroundColor: context.colors.accent,
+                side: BorderSide(color: context.colors.accent),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: const Icon(Icons.upload_outlined),

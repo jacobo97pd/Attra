@@ -24,6 +24,7 @@ import 'live_controller.dart';
 import 'live_rules_view.dart';
 import 'live_verdict_swipe.dart';
 import 'live_wakelock.dart';
+import '../../../widgets/attra_alive.dart';
 
 /// Pantalla del FEED EN VIVO: sala de espera + videollamada 1:1 + veredicto.
 ///
@@ -663,10 +664,7 @@ class _ConnectingPlaceholder extends StatelessWidget {
             SizedBox(
               width: 28,
               height: 28,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
+              child: AttraSpinner(color: Colors.white),
             ),
             SizedBox(height: AppSpacing.lg),
             Text(
