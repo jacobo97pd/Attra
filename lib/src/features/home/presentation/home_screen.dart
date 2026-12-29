@@ -404,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_loading) {
       return const Scaffold(
         backgroundColor: Colors.transparent,
-        body: const Center(child: AttraWaiting()),
+        body: Center(child: AttraWaiting()),
       );
     }
 

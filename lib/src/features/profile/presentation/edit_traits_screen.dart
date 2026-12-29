@@ -265,7 +265,7 @@ class _EditTraitsScreenState extends State<EditTraitsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: const Center(child: AttraWaiting()));
+      return const Scaffold(body: Center(child: AttraWaiting()));
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Completar perfil')),
