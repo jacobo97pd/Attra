@@ -8,12 +8,11 @@ import {
 } from "firebase-admin/firestore";
 import { REGION, db } from "./firebase";
 import { directedId, pairId } from "./ids";
-import { ContextMessageParams, writeContextMessage, writeMatchAndChat } from "./match";
+import { ContextMessageParams, writeMatchAndChat } from "./match";
 import { parsePromptTarget } from "./likes";
 import {
   CommentModerationStatus,
   ModerationResult,
-  moderateComment,
 } from "./moderation";
 import {
   recordBoostLikeReceivedForUser,
@@ -21,6 +20,7 @@ import {
 } from "./boosts";
 import {
   activeEntitlementTier,
+  dailyUsageKey,
   col,
   isUserContactable,
   requireAuthUid,
@@ -38,6 +38,7 @@ interface AttraResult {
     | "insufficient_attras";
   matchId?: string;
   chatId?: string;
+  message?: string;
 }
 
 /// De donde sale el gasto. Solo para auditoria del ledger: el cobro es el mismo.
@@ -175,11 +176,13 @@ function hasContent(c: ContextMessageParams): boolean {
   );
 }
 
-/// sendAttra: like destacado consumible, opcionalmente sobre una foto y con
-/// comentario. Consume 1 Attra (transaccion atomica = sin perdida ni refund
-/// manual) y, si hay reciprocidad, crea match con mensaje de apertura.
-// minInstances: 1 mantiene la función caliente (sin cold start) en la ruta del
-// Attra → el match aparece antes.
+/// La semana del piloto empieza el lunes a medianoche UTC.
+export function pilotWeek(date = new Date()): string {
+  const monday = new Date(date.getTime());
+  monday.setUTCDate(date.getUTCDate() - ((date.getUTCDay()+6)%7));
+  return dailyUsageKey(monday);
+}
+
 export const sendAttra = onCall(
   { region: REGION, minInstances: 1 },
   async (request): Promise<AttraResult> => {
@@ -195,16 +198,10 @@ export const sendAttra = onCall(
   const targetPhotoId = isPhoto ? (request.data.targetPhotoId as string) : null;
   const prompt = parsePromptTarget(request.data);
 
-  const mod = moderateComment(request.data?.commentText);
-  if (mod.status === "rejected") {
-    throw new HttpsError(
-      "invalid-argument",
-      mod.reason === "too_long"
-        ? "El comentario es demasiado largo."
-        : "Este comentario no cumple nuestras normas."
-    );
+  if(request.data?.targetType==="prompt"){
+    throw new HttpsError("failed-precondition","Solo se admiten likes sin mensaje.");
   }
-
+  // Se ignoran comentarios de clientes antiguos. No se crean mensajes.
   let photoSnapshotUrl: string | null = null;
   if (isPhoto && targetPhotoId) {
     const resolved = await resolveReceiverPhoto(toUid, targetPhotoId);
@@ -216,6 +213,7 @@ export const sendAttra = onCall(
 
   const likeFwdRef = col.likes.doc(directedId(fromUid, toUid));
   const attraSendRef = col.attraSends.doc();
+  const weekRef=col.users.doc(fromUid).collection("usage").doc("attra_"+pilotWeek());
 
   return db.runTransaction(async (tx): Promise<AttraResult> => {
     const [
@@ -223,11 +221,11 @@ export const sendAttra = onCall(
       seedSnap,
       blockAB,
       blockBA,
-      spend,
+      week,
       likeFwd,
       likeInv,
       matchSnap,
-      entSnap,
+      sender,
       toBoostSnap,
       fromBoostSnap,
     ] =
@@ -236,19 +234,21 @@ export const sendAttra = onCall(
         tx.get(db.collection("seed_profiles").doc(toUid)),
         tx.get(col.blocks.doc(directedId(fromUid, toUid))),
         tx.get(col.blocks.doc(directedId(toUid, fromUid))),
-        readAttraSpend(tx, fromUid),
+        tx.get(weekRef),
         tx.get(likeFwdRef),
         tx.get(col.likes.doc(directedId(toUid, fromUid))),
         tx.get(col.matches.doc(pairId(fromUid, toUid))),
-        tx.get(col.entitlements.doc(fromUid)),
+        tx.get(col.users.doc(fromUid)),
         tx.get(col.activeBoosts.doc(toUid)),
         tx.get(col.activeBoosts.doc(fromUid)),
       ]);
 
-    const { cmtStatus, cmtText } = attraCommentFields(entSnap.data(), mod);
-    const prioritySnapshot = senderPrioritySnapshot(entSnap.data(), "attra");
+    if(!isUserContactable(sender) || sender.data()?.isBot===true)
+      throw new HttpsError("permission-denied","Cuenta no disponible.");
+    const cmtText = null;
+    const prioritySnapshot = senderPrioritySnapshot(undefined, "attra");
 
-    if (!isUserContactable(toSnap) && !seedSnap.exists) {
+    if (!isUserContactable(toSnap) || seedSnap.exists || toSnap.data()?.isBot === true) {
       throw new HttpsError("failed-precondition", "Ese perfil no esta disponible.");
     }
     if (blockAB.exists || blockBA.exists) {
@@ -258,8 +258,7 @@ export const sendAttra = onCall(
       return { outcome: "matched", matchId: matchSnap.id, chatId: matchSnap.id };
     }
     // Match deshecho/cerrado = terminal, igual que en sendLike: sin esto un
-    // Attra reabria el match que la otra persona habia cerrado. Va ANTES de
-    // `commitAttraSpend` para no cobrar un Attra que no puede entregarse.
+    // Attra reabría el match cerrado. No se consume la cuota en este caso.
     if (matchSnap.exists) {
       return { outcome: "blocked" };
     }
@@ -271,14 +270,14 @@ export const sendAttra = onCall(
       return { outcome: "already_liked" };
     }
 
-    if (!spend.canSpend) {
+    if (week.exists) {
       return { outcome: "insufficient_attras" };
     }
 
-    // Consumo transaccional + ledger (monedero, espejo y apunte a la vez).
-    commitAttraSpend(tx, spend, { targetUid: toUid, source: "attra_send" });
+    // Un Super Like por semana UTC sin arrastre ni descuento del monedero.
+    tx.set(weekRef, {count:1, updatedAt:FieldValue.serverTimestamp()});
 
-    // Like destacado con foto/comentario.
+    // Like destacado con foto opcional.
     tx.set(
       likeFwdRef,
       {
@@ -296,8 +295,8 @@ export const sendAttra = onCall(
         targetPromptQuestion: prompt.question,
         targetPromptAnswer: prompt.answer,
         commentText: cmtText,
-        commentStatus: cmtStatus === "none" ? "none" : "active",
-        commentModerationStatus: cmtStatus === "none" ? "approved" : cmtStatus,
+        commentStatus: "none",
+        commentModerationStatus: "approved",
         createdAt: FieldValue.serverTimestamp(),
       },
       { merge: true }
@@ -345,7 +344,7 @@ export const sendAttra = onCall(
         targetPromptQuestion: invData.targetPromptQuestion ?? null,
       };
 
-      // El Attra es el opener destacado: su comentario manda como origen.
+      // El Attra conserva la foto de origen sin incluir mensajes.
       const originSpec = hasContent(fwdSpec)
         ? fwdSpec
         : hasContent(invSpec)
@@ -368,12 +367,10 @@ export const sendAttra = onCall(
                 : "profile",
           originPhotoId: originSpec.targetPhotoId,
           originPhotoUrlSnapshot: originSpec.targetPhotoUrlSnapshot,
-          originCommentText: originSpec.commentText,
+          originCommentText: null,
         },
       });
 
-      writeContextMessage(tx, fwdSpec);
-      writeContextMessage(tx, invSpec);
       recordBoostMatchGeneratedForUser(tx, fromUid, fromBoostSnap.data());
       recordBoostMatchGeneratedForUser(tx, toUid, toBoostSnap.data());
 

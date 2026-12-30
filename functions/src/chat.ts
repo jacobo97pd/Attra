@@ -13,6 +13,8 @@ import {
   requireStringArg,
 } from "./common";
 
+import { unsafeText } from "./moderation";
+
 const CONVERSATION_THRESHOLD = 6;
 
 function numberField(data: DocumentData, key: string): number {
@@ -75,6 +77,7 @@ export const sendMessage = onCall({ region: REGION }, async (request) => {
   const senderId = requireAuthUid(request.auth);
   const chatId = requireStringArg(request.data?.chatId, "chatId");
   const rawText = requireStringArg(request.data?.text, "text");
+  if (unsafeText(rawText)) throw new HttpsError("invalid-argument", "Este mensaje incumple las normas de convivencia.");
   const text = rawText.slice(0, MAX_MESSAGE_LENGTH);
   // Reto de 5 min: si el mensaje se envía durante una sesión, se marca para que
   // la IA solo analice esos mensajes. No cambia el tipo (sigue siendo "text").
@@ -187,18 +190,29 @@ export const sendMediaMessage = onCall({ region: REGION }, async (request) => {
   if (type !== "image" && type !== "bomb_image" && type !== "voice_note") {
     throw new HttpsError("invalid-argument", "Tipo de media no soportado.");
   }
-  const downloadUrl =
-    type === "bomb_image"
-      ? ""
-      : requireStringArg(request.data?.downloadUrl, "downloadUrl");
-
   const limits = MEDIA_LIMITS[type];
 
   // El path DEBE ser el esperado para este chat + este usuario.
+  if ([chatId, messageId].some(id => id.includes("/") || id.length > 200)) {
+    throw new HttpsError("invalid-argument", "Identificador de adjunto no válido.");
+  }
   const expectedPrefix = `chats/${chatId}/${limits.folder}/${senderId}/`;
-  if (!storagePath.startsWith(expectedPrefix)) {
+  if (!storagePath.startsWith(expectedPrefix + messageId + ".") ||
+      storagePath.slice(expectedPrefix.length).includes("/")) {
     throw new HttpsError("permission-denied", "Ruta de archivo no válida.");
   }
+
+  const chatRef = col.chats.doc(chatId);
+
+  // Bloqueo (otra coleccion): fuera de la transaccion.
+  const preSnap = await chatRef.get();
+  if (!preSnap.exists) throw new HttpsError("not-found", "El chat no existe.");
+  const preUsers: string[] = (preSnap.data()?.users ?? []) as string[];
+  if (!preUsers.includes(senderId)) {
+    throw new HttpsError("permission-denied", "No participas en este chat.");
+  }
+  const otherUid = preUsers.find((u) => u !== senderId) ?? "";
+  await assertCanWriteTo(senderId, otherUid);
 
   // Metadata REAL del objeto (no confiamos en lo que diga el cliente).
   const file = getStorage().bucket(STORAGE_BUCKET).file(storagePath);
@@ -216,6 +230,9 @@ export const sendMediaMessage = onCall({ region: REGION }, async (request) => {
     throw new HttpsError("invalid-argument", "El archivo supera el tamaño permitido.");
   }
 
+  if (meta.metadata?.firebaseStorageDownloadTokens) {
+    await file.setMetadata({metadata: {firebaseStorageDownloadTokens: ""}});
+  }
   const width = Number.isFinite(request.data?.width) ? Number(request.data.width) : null;
   const height = Number.isFinite(request.data?.height) ? Number(request.data.height) : null;
   const durationMs = Number.isFinite(request.data?.durationMs)
@@ -225,18 +242,6 @@ export const sendMediaMessage = onCall({ region: REGION }, async (request) => {
     typeof request.data?.fileName === "string"
       ? (request.data.fileName as string).slice(0, 120)
       : null;
-
-  const chatRef = col.chats.doc(chatId);
-
-  // Bloqueo (otra coleccion): fuera de la transaccion.
-  const preSnap = await chatRef.get();
-  if (!preSnap.exists) throw new HttpsError("not-found", "El chat no existe.");
-  const preUsers: string[] = (preSnap.data()?.users ?? []) as string[];
-  if (!preUsers.includes(senderId)) {
-    throw new HttpsError("permission-denied", "No participas en este chat.");
-  }
-  const otherUid = preUsers.find((u) => u !== senderId) ?? "";
-  await assertCanWriteTo(senderId, otherUid);
 
   await db.runTransaction(async (tx): Promise<void> => {
     const chatSnap = await tx.get(chatRef);
@@ -261,7 +266,7 @@ export const sendMediaMessage = onCall({ region: REGION }, async (request) => {
       now
     );
 
-    tx.set(chatRef.collection("messages").doc(messageId), {
+    tx.create(chatRef.collection("messages").doc(messageId), {
       senderId,
       receiverId,
       type,
@@ -269,7 +274,7 @@ export const sendMediaMessage = onCall({ region: REGION }, async (request) => {
       status: "sent",
       media: {
         storagePath,
-        downloadUrl: type === "bomb_image" ? null : downloadUrl,
+        downloadUrl: null,
         mimeType: realMime,
         sizeBytes: realSize,
         width,
@@ -401,13 +406,15 @@ export const markMessagesAsRead = onCall({ region: REGION }, async (request) => 
     throw new HttpsError("permission-denied", "No participas en este chat.");
   }
 
+  const receipts = (await col.users.doc(uid).get()).data()?.settings?.["privacy.readReceipts"] !== false;
   await chatRef.update({
     [`unreadCountByUser.${uid}`]: 0,
     [`manuallyUnreadByUser.${uid}`]: false,
-    [`lastReadAtByUser.${uid}`]: FieldValue.serverTimestamp(),
+    ...(receipts ? { [`lastReadAtByUser.${uid}`]: FieldValue.serverTimestamp() } : {}),
     updatedAt: FieldValue.serverTimestamp(),
   });
 
+  if (!receipts) return { ok: true, marked: 0 };
   const pending = await chatRef
     .collection("messages")
     .where("receiverId", "==", uid)
@@ -743,4 +750,32 @@ export const respondDateProposal = onCall({ region: REGION }, async (request) =>
   });
 
   return { ok: true };
+});
+
+export const readChatAttachment = onCall({ region: REGION }, async request => {
+  const uid = requireAuthUid(request.auth);
+  const chatId = requireStringArg(request.data?.chatId, "chatId");
+  const messageId = requireStringArg(request.data?.messageId, "messageId");
+  if (chatId.includes("/") || messageId.includes("/")) {
+    throw new HttpsError("invalid-argument", "Identificador inválido.");
+  }
+  const ref = col.chats.doc(chatId);
+  const [chat, message] = await Promise.all([ref.get(), ref.collection("messages").doc(messageId).get()]);
+  const people: string[] = chat.data()?.users ?? [];
+  const msg = message.data();
+  const other = people.find(id => id !== uid);
+  if (!msg || !other || !people.includes(uid) || !people.includes(msg.senderId) ||
+      chat.data()?.status !== "active" || await existsBlockBetween(uid, other)) {
+    throw new HttpsError("permission-denied", "Adjunto no disponible.");
+  }
+  const folder = msg.type === "image" ? "images" : msg.type === "voice_note" ? "voice" : null;
+  const path = msg.media?.storagePath;
+  if (!folder || typeof path !== "string" ||
+      !path.startsWith(`chats/${chatId}/${folder}/${msg.senderId}/`)) {
+    throw new HttpsError("not-found", "Adjunto no disponible.");
+  }
+  const [url] = await getStorage().bucket(STORAGE_BUCKET).file(path).getSignedUrl({
+    action: "read", version: "v4", expires: Date.now() + 300000,
+  });
+  return {url};
 });

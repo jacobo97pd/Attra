@@ -65,10 +65,10 @@ void main() {
   });
 
   group('ConnectionSamples.compatibility', () {
-    test('never returns only a number — always has reasons', () {
+    test('no inventa coincidencias sin datos', () {
       final CompatibilityResult r = ConnectionSamples.compatibility();
-      expect(r.score, inInclusiveRange(62, 95));
-      expect(r.reasons.length, inInclusiveRange(3, 5));
+      expect(r.score, 0);
+      expect(r.reasons, isEmpty);
     });
 
     test('shared interests raise the score and surface a shared reason', () {
@@ -78,7 +78,7 @@ void main() {
         theirInterests: <String>['coffee', 'hiking', 'films'],
       );
       expect(shared.score, greaterThanOrEqualTo(none.score));
-      expect(shared.reasons.first.toLowerCase(), contains('shared'));
+      expect(shared.reasons.first.toLowerCase(), contains('en común'));
     });
   });
 

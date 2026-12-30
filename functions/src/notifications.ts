@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { onCall } from "firebase-functions/v2/https";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -46,7 +47,7 @@ function tplNewMatch(name: string): NotifContent {
     kind: "new_match",
     emoji: "✨",
     title: `¡Nuevo match con ${name}!`,
-    body: "Habéis conectado. Da el primer paso 💬",
+    body: "Ya podéis acordar una llamada de voz o vídeo.",
     accent: "match",
     route: "chats",
   };
@@ -87,6 +88,27 @@ function tplComeBack(days: number): NotifContent {
 /// Crea la notificación IN-APP en `notifications/{uid}/items` y envía PUSH (FCM)
 /// a los tokens del usuario. Best-effort: si el usuario es bot/no existe, se
 /// omite. NUNCA lanza (no debe tumbar el trigger que la invoca).
+function device(token: string) {
+  return db.collection("pushDevices").doc(createHash("sha256").update(token).digest("hex"));
+}
+
+export function wantsPush(kind: string, settings: DocumentData, date = new Date()): boolean {
+  const key = kind === "new_match" ? "matchesPush"
+    : ["new_like", "attra_received"].includes(kind) ? "likesPush"
+    : kind === "come_back" ? "marketingPush" : "messagesPush";
+  if (!kind.startsWith("safedate_")) {
+    const choice = settings["notifications." + key];
+    if (choice === false || (key === "marketingPush" && choice !== true)) return false;
+    if (settings["notifications.quietHours"] === true) {
+      const hour = Number(new Intl.DateTimeFormat("es-ES", {
+        timeZone: "Europe/Madrid", hour: "2-digit", hourCycle: "h23",
+      }).format(date));
+      if (hour < 8 || hour >= 22) return false;
+    }
+  }
+  return true;
+}
+
 export async function createNotification(
   uid: string,
   c: NotifContent,
@@ -117,15 +139,18 @@ export async function createNotification(
       });
 
     // 2) Push FCM a los tokens del usuario (si tiene y FCM está configurado).
-    const tokens: string[] = Array.isArray(u.fcmTokens)
+    if (!wantsPush(c.kind, u.settings ?? {})) return;
+    const saved: string[] = Array.isArray(u.fcmTokens)
       ? (u.fcmTokens as unknown[]).filter((t): t is string => typeof t === "string")
       : [];
+    const registrations = await Promise.all(saved.map(t => device(t).get()));
+    const tokens = saved.filter((_, i) => registrations[i].data()?.uid === uid);
     if (tokens.length === 0) return;
     const res = await getMessaging().sendEachForMulticast({
       tokens,
-      notification: { title: `${c.emoji} ${c.title}`, body: c.body },
-      data: { route: c.route, kind: c.kind },
-      android: { priority: "high", notification: { color: "#FF4F68" } },
+      notification: { title: "Attra", body: c.kind.startsWith("safedate_") ? "Revisa tu seguimiento en Attra." : "Tienes una novedad en Attra." },
+      data: { route: typeof data.chatId === "string" ? `chat:${data.chatId}` : c.route, kind: c.kind },
+      android: { priority: "high", notification: { color: "#B39FFF" } },
       apns: { payload: { aps: { sound: "default" } } },
     });
     // Limpia tokens inválidos.
@@ -390,10 +415,14 @@ export const registerPushToken = onCall({ region: REGION }, async (request) => {
   if (!uid || typeof token !== "string" || token.length < 10) {
     return { ok: false };
   }
-  await col.users.doc(uid).set(
-    { fcmTokens: FieldValue.arrayUnion(token), updatedAt: FieldValue.serverTimestamp() },
-    { merge: true }
-  );
+  await db.runTransaction(async tx => {
+    const ref = device(token);
+    const previous = (await tx.get(ref)).data()?.uid;
+    const old = previous && previous !== uid ? await tx.get(col.users.doc(previous)) : null;
+    if (old?.exists) tx.update(old.ref, { fcmTokens: FieldValue.arrayRemove(token) });
+    tx.set(ref, {uid, updatedAt: FieldValue.serverTimestamp()});
+    tx.update(col.users.doc(uid), { fcmTokens: FieldValue.arrayUnion(token) });
+  });
   return { ok: true };
 });
 
@@ -402,8 +431,11 @@ export const unregisterPushToken = onCall({ region: REGION }, async (request) =>
   const uid = request.auth?.uid;
   const token = request.data?.token;
   if (!uid || typeof token !== "string") return { ok: false };
-  await col.users
-    .doc(uid)
-    .set({ fcmTokens: FieldValue.arrayRemove(token) }, { merge: true });
+  await db.runTransaction(async tx => {
+    const ref = device(token);
+    const existing = await tx.get(ref);
+    if (existing.data()?.uid === uid) tx.delete(ref);
+    tx.update(col.users.doc(uid), { fcmTokens: FieldValue.arrayRemove(token) });
+  });
   return { ok: true };
 });

@@ -17,7 +17,8 @@ service firebase.storage {
 
     match /users/{uid}/private/live_selfie/{fileName} {
       allow read: if isOwner(uid);
-      allow write: if isOwner(uid) && isImageUpload();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isImageUpload();
     }
 
     // Audio efímero para crear el borrador de perfil con IA. No se permite
@@ -42,12 +43,14 @@ service firebase.storage {
 
     match /users/{uid}/public/profile/{fileName} {
       allow read: if isSignedIn();
-      allow write: if isOwner(uid) && isImageUpload();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isImageUpload();
     }
 
     match /users/{uid}/public/additional/{fileName} {
       allow read: if isSignedIn();
-      allow write: if isOwner(uid) && isImageUpload();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isImageUpload();
     }
 
     // Media de presentación del perfil (audio "voice prompt" + vídeo corto).
@@ -55,7 +58,8 @@ service firebase.storage {
     // dueño sube. Audio <=10MB, vídeo <=32MB (ya viene comprimido del cliente).
     match /users/{uid}/public/intro/{fileName} {
       allow read: if isSignedIn();
-      allow write: if isOwner(uid)
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
         && (request.resource.contentType.matches('audio/.*')
             || request.resource.contentType.matches('video/.*'))
         && request.resource.size < 32 * 1024 * 1024;
@@ -66,16 +70,9 @@ service firebase.storage {
       allow write: if false;
     }
 
-    // Media de chat. El usuario solo sube BAJO SU PROPIO uid (request.auth.uid).
-    // La pertenencia al chat / chat activo / no-bloqueo se valida en la Cloud
-    // Function sendMediaMessage (Storage Rules NO pueden leer la base nombrada
-    // attra-database, por eso el backend es la autoridad). Lectura: cualquier
-    // sesion (las URLs llevan token); el mensaje solo existe si el backend lo creo.
-    match /chats/{chatId}/images/{uid}/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if isOwner(uid)
-        && request.resource.contentType.matches('image/.*')
-        && request.resource.size < 5 * 1024 * 1024;
+    // Chat retirado, sin nuevas subidas ni acceso a adjuntos históricos.
+    match /chats/{chatPath=**} {
+      allow read, write: if false;
     }
 
     // Foto de perfil de grupo (Modo Amigos). El usuario sube bajo su propio uid;
@@ -84,22 +81,6 @@ service firebase.storage {
     match /groups/{groupId}/photo/{uid}/{fileName} {
       allow read: if isSignedIn();
       allow write: if isOwner(uid) && isImageUpload();
-    }
-
-    // Fotos bomba: el cliente solo sube. Nadie lee directamente desde reglas;
-    // la Cloud Function openBombImage devuelve una URL temporal una sola vez.
-    match /chats/{chatId}/bombs/{uid}/{fileName} {
-      allow read: if false;
-      allow write: if isOwner(uid)
-        && request.resource.contentType.matches('image/.*')
-        && request.resource.size < 5 * 1024 * 1024;
-    }
-
-    match /chats/{chatId}/voice/{uid}/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if isOwner(uid)
-        && request.resource.contentType.matches('audio/.*')
-        && request.resource.size < 10 * 1024 * 1024;
     }
 
     // Foto de referencia de la IA visual (Pro). PRIVADA: solo el dueño la sube

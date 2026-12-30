@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:attra/src/widgets/attra_violet.dart';
 
 import '../../../widgets/legal_links_row.dart';
 
@@ -28,7 +29,10 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Condiciones de uso')),
+      appBar: AppBar(
+        title: const VioletTitle('Condiciones de uso', size: 25),
+        centerTitle: false,
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -45,7 +49,7 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
                     'Lee las condiciones actualizadas. Attra tiene tolerancia '
                     'cero con el contenido ofensivo y con los usuarios '
                     'abusivos. Puedes denunciar contenido y bloquear usuarios '
-                    'desde los menús de perfiles, historias y chats.',
+                    'desde los menús de perfiles, historias y llamadas.',
                   ),
                   const SizedBox(height: 16),
                   const AttraLegalLinksRow(alignment: WrapAlignment.start),

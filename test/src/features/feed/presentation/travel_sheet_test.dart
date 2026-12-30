@@ -23,7 +23,7 @@ void main() {
       applies: applies,
     );
 
-    expect(find.text('El modo viajes es Plus y Pro'), findsOneWidget);
+    expect(find.text('Modo viajes en preparación'), findsOneWidget);
     expect(toggle, findsOneWidget);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -43,7 +43,7 @@ void main() {
       active: false,
       applies: _Applies(),
     );
-    expect(find.text('El modo viajes es Plus y Pro'), findsOneWidget);
+    expect(find.text('Modo viajes en preparación'), findsOneWidget);
     expect(toggle, findsNothing);
   });
 

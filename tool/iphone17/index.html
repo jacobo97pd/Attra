@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0e14">
+<link rel="icon" href="app/favicon.png">
+<title>Attra · iPhone 17</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f5f4fb;background:#0d0d13}
+body{margin:0;display:grid;grid-template-columns:1fr;grid-template-rows:1fr;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 28%,#2d293f 0%,#17161f 49%,#0d0d13 88%)}
+aside{position:absolute;top:50%;left:calc(50% + 262px);width:223px;transform:translateY(-50%);z-index:2}
+h1{font-size:20px;letter-spacing:-.7px;font-weight:650;margin:0 0 6px}
+small,p{color:#aaa7b9;font-size:13px;line-height:1.55}
+p{min-height:62px;margin:17px 0}
+nav{display:flex;flex-direction:column;gap:7px;margin-top:22px}
+button{color:#dcd9e9;font:inherit;font-weight:550;display:flex;align-items:center;gap:11px;cursor:pointer;background:rgba(255,255,255,.045);border:1px solid #ffffff1a;border-radius:14px;padding:13px 15px}
+button:hover{background:#ffffff16}
+button:focus-visible{outline:2px solid #b5a2ff;outline-offset:3px}
+button[aria-pressed=true]{color:#ded6ff;background:#b49fff24;border-color:#b49fff70}
+button svg{width:19px;height:19px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#reset{padding:9px 0;font-size:13px;border:0;background:none;color:#c1b2fe}
+#stage{min-height:0;min-width:0;position:relative}
+#frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(var(--scale, .8));width:424px;height:896px;border-radius:72px;background:linear-gradient(112deg,#302f36,#8c8a93 20%,#393940 44%,#64626b 85%,#28272a);box-shadow:0 18px 70px #000b,0 1px 2px #c7c5cfa8,inset 0 0 0 2px #fff3,inset 0 0 0 5px #111116;display:grid;place-items:center}
+#screen{position:relative;width:402px;height:874px;border-radius:61px;overflow:hidden;background:#100f16;box-shadow:0 0 0 7px #040405;isolation:isolate;clip-path:inset(0 round 61px)}
+iframe{width:100%;height:100%;border:0;display:block}
+#status{position:absolute;inset:0 0 auto;pointer-events:none;display:flex;align-items:center;justify-content:space-between;padding:18px 33px 0 44px;font-size:16px;font-weight:640;color:white;filter:drop-shadow(0 1px 3px #0005)}
+#status i{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:118px;height:34px;background:#000;border-radius:24px}
+#status i:after{content:'';position:absolute;right:13px;top:12px;width:10px;height:10px;background:#11131d;box-shadow:inset 0 0 3px #172448;border-radius:50%}
+#home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);height:5px;width:135px;background:#fff;border-radius:4px;pointer-events:none}
+
+@media(max-width:1040px){
+ body{grid-template-rows:1fr auto}
+ aside{position:static;width:auto;transform:none;text-align:center;padding:0 10px 8px;display:flex;gap:9px;justify-content:center;flex-wrap:wrap;align-items:center}
+ aside header{display:none}
+ nav{flex-direction:row;margin:0}button,#reset{padding:10px 11px;font-size:13px;gap:6px;border-radius:14px}#reset span{display:none}
+ p{margin:0;order:3;flex:0 0 100%;min-height:0;font-size:12px}
+}
+@media(max-width:510px){
+ #frame{box-shadow:none;background:none;width:402px;height:874px}
+ #screen{box-shadow:none;border-radius:24px;clip-path:inset(0 round 24px)}
+ #status i{display:none}aside{gap:4px;padding-top:5px}nav{gap:4px}nav button svg{display:none}button{padding:9px 7px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<main id="stage">
+<div id="frame"><div id="screen">
+<iframe id="app" title="Attra · Flutter Web" allow="microphone; camera; geolocation"></iframe>
+<div id="status" aria-hidden="true"><time></time><i></i>
+<svg viewBox="0 0 76 16" width="76" height="16" fill="white"><rect x="1" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="7" rx="1"/><rect x="11" y="4" width="3" height="10" rx="1"/><rect x="16" y="1" width="3" height="13" rx="1"/><path d="M25 5Q34 -2 43 5L41 7Q34 2 27 7ZM28 8Q34 3.5 40 8L38 10Q34 7 30 10ZM31 11Q34 9 37 11L34 14.5Z"/><rect x="49" y="2" width="23" height="12" rx="3" fill="none" stroke="white"/><rect x="51" y="4" width="19" height="8" rx="1.5"/><path d="M74 6v4q3 -2 0 -4"/></svg></div>
+<div id="home"></div></div></div>
+</main>
+<aside aria-label="Sesión de prueba">
+<header><h1>iPhone 17</h1><small>402 × 874 · Flutter Web 1.0.98</small></header>
+<nav aria-label="Modo de acceso">
+<button id="local"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 7 0 0 1 16 0Z"/></svg>Perfil de prueba</button>
+<button id="all"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>9 perfiles</button>
+<button id="auth"><svg viewBox="0 0 24 24"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5"/></svg>Iniciar sesión</button>
+</nav>
+<p id="info" aria-live="polite"></p>
+<button id="reset" title="Reiniciar vista"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.5 7"/></svg><span>Reiniciar vista</span></button>
+</aside>
+<script>
+const $=s=>document.querySelector(s), frame=$('#frame'), stage=$('#stage');
+function size(){frame.style.setProperty('--scale',Math.min(stage.clientWidth/(innerWidth<=510?402:448), stage.clientHeight/(innerWidth<=510?874:928),1.2))}
+new ResizeObserver(size).observe(stage); size();
+function clock(){$('time').textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
+clock();setInterval(clock,10000);
+function show(){
+ const auth=location.hash==='#cuenta', all=location.hash==='#perfiles';
+ document.body.classList.toggle('real',auth);
+ $('#local').setAttribute('aria-pressed',!auth && !all);
+ $('#all').setAttribute('aria-pressed',all);
+ $('#auth').setAttribute('aria-pressed',auth);
+ $('#info').textContent=auth?'Acceso al Firebase de Attra. Las acciones de tu cuenta son reales.':'Perfiles ficticios y fotos con IA. Llamadas simuladas, sin cámara ni micrófono. Al reiniciar se borran los cambios.';
+ $('#app').src=auth?'app/?modo=cuenta&marco=1':'app/?modo=local&marco=1'+(all?'&todos=1':'');
+}
+$('#auth').onclick=()=>location.hash='cuenta';
+$('#all').onclick=()=>location.hash='perfiles';
+$('#local').onclick=()=>location.hash='prueba';
+$('#reset').onclick=show;
+addEventListener('hashchange',show);show();
+</script>
+</body></html>

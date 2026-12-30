@@ -1,5 +1,5 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { DocumentData, FieldValue } from "firebase-admin/firestore";
+import { DocumentData, FieldValue, DocumentReference } from "firebase-admin/firestore";
 import { REGION, db } from "./firebase";
 import {
   col,
@@ -142,12 +142,55 @@ function computeSuggestedDateTime(
     const add = (6 - day + 7) % 7 || 7;
     target.setDate(target.getDate() + add);
   } else {
-    target.setDate(target.getDate() + 2);
+    const daysLeft = (7 - target.getDay()) % 7;
+    target.setDate(target.getDate() + (dateRange === "this_week" ? Math.min(2, daysLeft) : 2));
   }
   const hour =
     timeWindow === "afternoon" ? 17 : timeWindow === "evening" ? 20 : 19;
   target.setHours(hour, 30, 0, 0);
+  if (target <= now) target.setDate(target.getDate() + 1);
   return target;
+}
+
+function millis(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  return (value as {toMillis?: () => number} | null)?.toMillis?.() ?? 0;
+}
+
+// Revalidar en la misma transacción las dos rutas, incluido el intervalo
+// durante el que se han buscado lugares. No limitar antes de filtrar vencidas.
+async function saveProposal(ref: DocumentReference, data: DocumentData) {
+  const match = col.matches.doc(data.matchId);
+  const chat = col.chats.doc(data.chatId);
+  await db.runTransaction(async tx => {
+    const [current, pair, pending] = await Promise.all([
+      tx.get(chat), tx.get(match),
+      tx.get(ref.parent.where("status", "in", OPEN_STATUSES)),
+    ]);
+    if (current.data()?.status !== "active" || !current.data()?.users?.includes(data.createdBy) ||
+        (pair.exists && (pair.data()?.status ?? "active") !== "active")) {
+      throw new HttpsError("failed-precondition", "Conversación no disponible.");
+    }
+    const now = Date.now();
+    const active = pending.docs.filter(doc => {
+      const until = millis(doc.data().expiresAt);
+      return !until || until > now;
+    });
+    if (active.length >= MAX_OPEN_PROPOSALS_PER_MATCH) {
+      throw new HttpsError("resource-exhausted", "Hay dos propuestas abiertas.");
+    }
+    if (active.some(doc => doc.data().createdBy === data.createdBy &&
+        now - millis(doc.data().createdAt) < PROPOSAL_COOLDOWN_MS)) {
+      throw new HttpsError("resource-exhausted", "Espera antes de proponer otro plan.");
+    }
+    const patch = {
+      journeyStatus: nextJourneyStatus(pair.data()?.journeyStatus ?? current.data()?.journeyStatus, "date_proposed"),
+      journeyUpdatedAt: FieldValue.serverTimestamp(),
+    };
+    tx.create(ref, data);
+    tx.update(chat, patch);
+    tx.set(match, patch, { merge: true });
+  });
 }
 
 /// generateDatePlanSuggestions (Fase 2): genera hasta 3 opciones de plan con
@@ -190,31 +233,6 @@ export const generateDatePlanSuggestions = onCall(
     const matchId = (chat.matchId ?? chatId).toString();
     const plansCol = col.matches.doc(matchId).collection("datePlans");
 
-    // Anti-abuso (igual que en creación manual): límite de abiertas + cooldown.
-    const openSnap = await plansCol
-      .where("status", "in", OPEN_STATUSES)
-      .limit(MAX_OPEN_PROPOSALS_PER_MATCH + 1)
-      .get();
-    if (openSnap.size >= MAX_OPEN_PROPOSALS_PER_MATCH) {
-      throw new HttpsError(
-        "resource-exhausted",
-        "Ya hay propuestas de plan abiertas. Resolvedlas antes de crear otra."
-      );
-    }
-    const nowMs = Date.now();
-    for (const doc of openSnap.docs) {
-      const d = doc.data();
-      if (d.createdBy === uid) {
-        const createdMs = (d.createdAt?.toMillis?.() ?? 0) as number;
-        if (createdMs && nowMs - createdMs < PROPOSAL_COOLDOWN_MS) {
-          throw new HttpsError(
-            "resource-exhausted",
-            "Espera un poco antes de proponer otro plan."
-          );
-        }
-      }
-    }
-
     // Perfiles de ambos + mensajes recientes (para intereses comunes).
     const [meSnap, otherSnap, msgsSnap] = await Promise.all([
       col.users.doc(uid).get(),
@@ -252,8 +270,8 @@ export const generateDatePlanSuggestions = onCall(
     const placesEnabled =
       (cfg.date_plans_places_enabled ?? cfg.datePlansPlacesEnabled ?? false) === true;
     const city =
-      typeof meSnap.data()?.profile?.city === "string"
-        ? (meSnap.data()!.profile.city as string).trim()
+      typeof meSnap.data()?.profile?.currentCity === "string"
+        ? (meSnap.data()!.profile.currentCity as string).trim()
         : typeof meSnap.data()?.city === "string"
           ? (meSnap.data()!.city as string).trim()
           : "";
@@ -334,7 +352,7 @@ export const generateDatePlanSuggestions = onCall(
     const planRef = plansCol.doc();
     const serverNow = FieldValue.serverTimestamp();
     const orderedUsers = [...users].sort();
-    await planRef.set({
+    await saveProposal(planRef, {
       matchId,
       chatId,
       createdBy: uid,
@@ -353,19 +371,9 @@ export const generateDatePlanSuggestions = onCall(
       privacyMode: zone ? "zone" : "city",
       createdAt: serverNow,
       updatedAt: serverNow,
-      expiresAt: new Date(nowMs + PROPOSAL_TTL_MS),
+      expiresAt: new Date(Date.now() + PROPOSAL_TTL_MS),
     });
 
-    await col.matches
-      .doc(matchId)
-      .set(
-        {
-          journeyStatus: nextJourneyStatus(chat.journeyStatus, "date_proposed"),
-          journeyUpdatedAt: serverNow,
-        },
-        { merge: true }
-      )
-      .catch(() => undefined);
 
     const usedRealPlaces = options.some((o) => o.sourceApi === "google_places");
     return { planId: planRef.id, usedRealPlaces, optionCount: options.length };
@@ -464,37 +472,12 @@ export const createDatePlanProposal = onCall(
     const matchId = (chat.matchId ?? chatId).toString();
     const plansCol = col.matches.doc(matchId).collection("datePlans");
 
-    // Anti-abuso: nº de propuestas abiertas + cooldown de la última del usuario.
-    const openSnap = await plansCol
-      .where("status", "in", OPEN_STATUSES)
-      .limit(MAX_OPEN_PROPOSALS_PER_MATCH + 1)
-      .get();
-    if (openSnap.size >= MAX_OPEN_PROPOSALS_PER_MATCH) {
-      throw new HttpsError(
-        "resource-exhausted",
-        "Ya hay propuestas de plan abiertas. Resolvedlas antes de crear otra."
-      );
-    }
-    const now = Date.now();
-    for (const doc of openSnap.docs) {
-      const d = doc.data();
-      if (d.createdBy === uid) {
-        const createdMs = (d.createdAt?.toMillis?.() ?? 0) as number;
-        if (createdMs && now - createdMs < PROPOSAL_COOLDOWN_MS) {
-          throw new HttpsError(
-            "resource-exhausted",
-            "Espera un poco antes de proponer otro plan."
-          );
-        }
-      }
-    }
-
     const planRef = plansCol.doc();
     const serverNow = FieldValue.serverTimestamp();
     // Orden determinista a/b para el ciclo de votación (Fase 4).
     const orderedUsers = [...users].sort();
 
-    await planRef.set({
+    await saveProposal(planRef, {
       matchId,
       chatId,
       createdBy: uid,
@@ -513,20 +496,9 @@ export const createDatePlanProposal = onCall(
       privacyMode,
       createdAt: serverNow,
       updatedAt: serverNow,
-      expiresAt: new Date(now + PROPOSAL_TTL_MS),
+      expiresAt: new Date(Date.now() + PROPOSAL_TTL_MS),
     });
 
-    // Empuja el journey del match hacia "date_proposed" (monótono; no retrocede).
-    await col.matches
-      .doc(matchId)
-      .set(
-        {
-          journeyStatus: nextJourneyStatus(chat.journeyStatus, "date_proposed"),
-          journeyUpdatedAt: serverNow,
-        },
-        { merge: true }
-      )
-      .catch(() => undefined);
 
     return { planId: planRef.id };
   }
@@ -587,15 +559,19 @@ export const voteDatePlan = onCall({ region: REGION }, async (request) => {
   const planRef = col.matches.doc(matchId).collection("datePlans").doc(planId);
 
   const result = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(planRef);
+    const pairRef = col.matches.doc(matchId);
+    const [snap, pair, current] = await Promise.all([tx.get(planRef), tx.get(pairRef), tx.get(chatRef)]);
+    if (current.data()?.status !== "active" || (pair.data()?.status ?? "active") !== "active") {
+      throw new HttpsError("failed-precondition", "Chat cerrado.");
+    }
     if (!snap.exists) throw new HttpsError("not-found", "La propuesta no existe.");
     const plan = snap.data() ?? {};
     const users: string[] = Array.isArray(plan.users) ? plan.users : [];
     if (!users.includes(uid)) {
       throw new HttpsError("permission-denied", "No participas en esta propuesta.");
     }
-    const expiresAtMs = (plan.expiresAt?.toMillis?.() ?? 0) as number;
-    if (expiresAtMs && expiresAtMs < Date.now()) {
+    const expiresAtMs = millis(plan.expiresAt);
+    if (expiresAtMs && expiresAtMs <= Date.now()) {
       throw new HttpsError("failed-precondition", "Esta propuesta ha caducado.");
     }
     if (plan.status === "confirmed" || plan.status === "rejected") {
@@ -639,22 +615,16 @@ export const voteDatePlan = onCall({ region: REGION }, async (request) => {
       selectedOptionId: derived.selectedOptionId,
       updatedAt: now,
     });
+    if (derived.status === "confirmed") {
+      const patch = {
+        journeyStatus: nextJourneyStatus(pair.data()?.journeyStatus ?? current.data()?.journeyStatus, "date_accepted"),
+        journeyUpdatedAt: now,
+      };
+      tx.set(pairRef, patch, { merge: true });
+      tx.update(chatRef, patch);
+    }
     return derived;
   });
-
-  // Si queda confirmada, empuja el journey del match hacia "date_accepted".
-  if (result.status === "confirmed") {
-    await col.matches
-      .doc(matchId)
-      .set(
-        {
-          journeyStatus: nextJourneyStatus(chat.journeyStatus, "date_accepted"),
-          journeyUpdatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      )
-      .catch(() => undefined);
-  }
 
   return result;
 });

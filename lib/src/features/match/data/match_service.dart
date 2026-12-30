@@ -155,6 +155,21 @@ class MatchService {
   Future<FeedExclusions> fetchExcludedUids(String uid) =>
       _repository.fetchExcludedUids(uid);
 
+  /// Solo devuelve identificadores y puntuaciones, sin atributos privados.
+  Future<Map<String, int>> filterCandidates(List<String> ids,
+      Map<String, String> preferences, Set<String> mandatory) async {
+    final result = await _call('filterCandidates', {
+      'ids': ids,
+      'preferences': preferences,
+      'required': mandatory.toList(),
+    });
+    final accepted = (result['ids'] as List).cast<String>();
+    final scores = (result['ranks'] as List).cast<num>();
+    return {
+      for (int i = 0; i < accepted.length; i++) accepted[i]: scores[i].toInt(),
+    };
+  }
+
   Future<Map<String, dynamic>> _call(
       String name, Map<String, dynamic> data) async {
     try {

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../theme/attra_colors.dart';
 
@@ -14,6 +15,7 @@ class AttraImage extends StatelessWidget {
     super.key,
     required this.url,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     this.width,
     this.height,
     this.fallbackInitial,
@@ -23,6 +25,7 @@ class AttraImage extends StatelessWidget {
 
   final String? url;
   final BoxFit fit;
+  final Alignment alignment;
   final double? width;
   final double? height;
 
@@ -36,13 +39,31 @@ class AttraImage extends StatelessWidget {
   /// null se usa una estimación razonable según el ancho lógico del widget.
   final int? memCacheWidth;
 
+  // Los recursos locales de la sesión de pruebas se cargan a través del
+  // AssetBundle. Nunca se solicitan como URL a Firebase ni a un CDN.
+  static bool _isLocal(String url) =>
+      RegExp(r'^asset:local/p[0-9]+[.]jpg$').hasMatch(url);
+
+  static ImageProvider Function(String path)? localProvider;
+
+  static ImageProvider provider(String url) {
+    if (_isLocal(url)) {
+      final path = url.substring(6);
+      return localProvider?.call(path) ?? ExactAssetImage(path);
+    }
+    if (kIsWeb) {
+      return NetworkImage(url,
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback);
+    }
+    return CachedNetworkImageProvider(url);
+  }
+
   /// Precalienta la caché (disco + memoria) de [url] para que aparezca al
   /// instante cuando se muestre. Best-effort: ignora errores de red.
   static Future<void> precache(BuildContext context, String? url) {
     final String clean = (url ?? '').trim();
     if (clean.isEmpty) return Future<void>.value();
-    return precacheImage(CachedNetworkImageProvider(clean), context)
-        .catchError((_) {});
+    return precacheImage(provider(clean), context).catchError((_) {});
   }
 
   @override
@@ -51,6 +72,15 @@ class AttraImage extends StatelessWidget {
     Widget child;
     if (clean.isEmpty) {
       child = _fallback(context);
+    } else if (kIsWeb || _isLocal(clean)) {
+      child = Image(
+        image: provider(clean),
+        fit: fit,
+        alignment: alignment,
+        width: width,
+        height: height,
+        errorBuilder: (_, __, ___) => _fallback(context),
+      );
     } else {
       final double dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 2.0;
       final int? decodeWidth = memCacheWidth ??
@@ -58,6 +88,7 @@ class AttraImage extends StatelessWidget {
       child = CachedNetworkImage(
         imageUrl: clean,
         fit: fit,
+        alignment: alignment,
         width: width,
         height: height,
         memCacheWidth: decodeWidth,

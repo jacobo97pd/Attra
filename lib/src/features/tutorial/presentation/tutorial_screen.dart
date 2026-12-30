@@ -22,8 +22,7 @@ const List<_TutorialPage> _pages = <_TutorialPage>[
     piece: MercuryPiece.marca,
     title: 'Bienvenido a Attra',
     body:
-        'Conoce personas con intención, rompe el hielo con naturalidad y lleva '
-        'la conexión a la vida real cuando te apetezca.',
+        'Aquí no coleccionas matches. Conoces personas. Descubrir, hacer match, verificarte y hablar son gratis. Más adelante podríamos ofrecer Premium con funciones opcionales.',
   ),
   _TutorialPage(
     piece: MercuryPiece.atraccion,
@@ -35,15 +34,14 @@ const List<_TutorialPage> _pages = <_TutorialPage>[
   _TutorialPage(
     piece: MercuryPiece.charla,
     title: 'Conecta de verdad',
-    body: 'Un like puede abrir una conversación. Los prompts, el audio y '
-        '«Proponer un plan» te ayudan a pasar del match a algo que apetezca de '
-        'verdad.',
+    body:
+        'Tras el match elegid una hora y hablad por voz o vídeo durante tres minutos. Solo si los dos queréis podréis ampliar el tiempo o repetir.',
   ),
   _TutorialPage(
     piece: MercuryPiece.escudo,
     title: 'Tú tienes el control',
-    body: 'Decide qué muestras, bloquea o reporta cuando lo necesites y usa '
-        'SafeDate al quedar. Tu ubicación nunca se comparte automáticamente.',
+    body:
+        'Tu número es privado. Attra no graba la llamada. Puedes colgar, bloquear o denunciar en cualquier momento.',
   ),
 ];
 
@@ -52,9 +50,9 @@ const List<_TutorialPage> _pages = <_TutorialPage>[
 class TutorialScreen extends StatefulWidget {
   const TutorialScreen({super.key});
 
-  static Future<void> show(BuildContext context) {
+  static Future<bool?> show(BuildContext context) {
     return Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      MaterialPageRoute<bool>(
         fullscreenDialog: true,
         builder: (_) => const TutorialScreen(),
       ),
@@ -92,9 +90,9 @@ class _TutorialScreenState extends State<TutorialScreen> {
     );
   }
 
-  void _finish() {
+  void _finish([bool skipped = false]) {
     final NavigatorState navigator = Navigator.of(context);
-    if (navigator.canPop()) navigator.pop();
+    if (navigator.canPop()) navigator.pop(skipped);
   }
 
   @override
@@ -109,7 +107,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: TextButton(
-                  onPressed: _finish,
+                  onPressed: () => _finish(true),
                   child: const Text('Saltar tutorial'),
                 ),
               ),

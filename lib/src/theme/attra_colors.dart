@@ -40,18 +40,18 @@ class AttraColors extends ThemeExtension<AttraColors> {
         : ink;
   }
 
-  /// Paleta oscura sobria y acromática.
+  /// Paleta oscura en tinta con acento lavanda.
   static const AttraColors dark = AttraColors(
-    bg: Color(0xFF111111),
-    surface: Color(0xFF1D1D1D),
-    surfaceHigh: Color(0xFF2A2A2A),
-    surfaceLine: Color(0xFF404040),
+    bg: Color(0xFF0D0C13),
+    surface: Color(0xFF201F28),
+    surfaceHigh: Color(0xFF292733),
+    surfaceLine: Color(0xFF45434F),
     textPrimary: Color(0xFFFAFAFA),
     textSecondary: Color(0xFFC8C8C8),
     textMuted: Color(0xFF999999),
-    accent: Color(0xFFF4F4F4),
-    accentDeep: Color(0xFFB8B8B8),
-    accentSoft: Color(0xFF303030),
+    accent: Color(0xFFB39FFF),
+    accentDeep: Color(0xFF9677F0),
+    accentSoft: Color(0xFF302847),
   );
 
   /// Paleta clara: blanco, tinta y grises editoriales.

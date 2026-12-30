@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/attra_colors.dart';
-import '../../../widgets/attra_editorial.dart';
-import '../../../widgets/attra_attraction.dart';
-import '../../../widgets/attra_mercury.dart';
 
 /// Tarjeta de "fuerza del perfil": muestra el score de completitud y anima a
 /// completar (gratis). No penaliza por campos sensibles (los calcula el
@@ -22,96 +19,86 @@ class ProfileStrengthCard extends StatelessWidget {
   /// Todas las tareas pendientes, con el mismo criterio de completitud.
   final List<String> pendingTasks;
 
-  String get _label {
-    if (percent >= 90) return 'Excelente';
-    if (percent >= 70) return 'Muy bueno';
-    if (percent >= 40) return 'En camino';
-    return 'Empieza aquí';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const AttraSectionHeading(title: 'Fuerza del perfil'),
-        const SizedBox(height: 4),
-        Semantics(
-          label: 'Completitud del perfil',
-          value: '$percent',
-          excludeSemantics: true,
-          child: Row(
-            children: <Widget>[
-              AttraAttraction(
-                scene: AttractionScene.approach,
-                progress: percent / 100,
-                formsOnEntry: true,
-                height: 78,
-                tone: MercuryTone.onSurface(context),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text('$percent% · $_label',
-                    style: theme.textTheme.titleMedium),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Cuanto más completo esté tu perfil, más confianza y visibilidad '
-          'tendrá. Completar tu perfil es gratis.',
-          style: theme.textTheme.bodyMedium,
-        ),
-        if (pendingTasks.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 12),
-          Text('Para llegar al 100% te falta:',
-              style: theme.textTheme.labelLarge),
-          const SizedBox(height: 4),
-          ...pendingTasks.map((String t) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Icon(Icons.radio_button_unchecked,
-                          size: 18, color: context.colors.textSecondary),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(t, style: theme.textTheme.bodyMedium)),
-                  ],
-                ),
-              )),
-        ] else if (percent < 100) ...<Widget>[
-          const SizedBox(height: 12),
-          Text('No tienes tareas pendientes.',
-              style: theme.textTheme.bodyMedium),
-        ],
-        if (percent >= 100) ...<Widget>[
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Icon(Icons.verified, size: 18, color: theme.colorScheme.primary),
-              const SizedBox(width: 6),
-              Expanded(
-                  child: Text('Perfil completo al 100%',
-                      style: theme.textTheme.labelLarge
-                          ?.copyWith(color: theme.colorScheme.primary))),
-            ],
-          ),
-        ],
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            onPressed: onEdit,
-            icon: const Icon(Icons.tune, size: 18),
-            label: const Text('Completar perfil'),
-          ),
-        ),
-      ],
+    final theme = Theme.of(context);
+    final colors = context.colors;
+    final value = percent.clamp(0, 100);
+    final done = value == 100;
+    final ring = Semantics(
+        container: true,
+        label: 'Completitud del perfil',
+        value: '$value',
+        excludeSemantics: true,
+        child: SizedBox.square(
+            dimension: 64,
+            child: Stack(alignment: Alignment.center, children: [
+              Positioned.fill(
+                  child: CircularProgressIndicator(
+                      value: value / 100,
+                      strokeWidth: 6,
+                      strokeCap: StrokeCap.round,
+                      backgroundColor:
+                          colors.textSecondary.withValues(alpha: .22),
+                      color: colors.accent)),
+              Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('$value%',
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800)))),
+            ])));
+    final details =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(done ? 'Perfil completo al 100%' : 'Completar perfil',
+          style: theme.textTheme.titleLarge
+              ?.copyWith(fontSize: 19, fontWeight: FontWeight.w800)),
+      if (!done && pendingTasks.isEmpty)
+        const Text('No tienes tareas pendientes.'),
+      for (final task in pendingTasks)
+        Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(task,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: colors.textSecondary))),
+    ]);
+    return Material(
+      color: colors.surfaceHigh,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26),
+          side: BorderSide(color: colors.textSecondary.withValues(alpha: .16))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+          onTap: onEdit,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: LayoutBuilder(builder: (context, box) {
+              final compact = box.maxWidth < 252 ||
+                  MediaQuery.textScalerOf(context).scale(16) > 23;
+              final icon = Icon(
+                  done
+                      ? Icons.check_circle_outline
+                      : Icons.chevron_right_rounded,
+                  color: colors.accent);
+              return compact
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                          Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [ring, icon]),
+                          const SizedBox(height: 14),
+                          details
+                        ])
+                  : Row(children: [
+                      ring,
+                      const SizedBox(width: 18),
+                      Expanded(child: details),
+                      icon
+                    ]);
+            }),
+          )),
     );
   }
 }

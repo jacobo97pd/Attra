@@ -28,11 +28,11 @@ void main() {
     }
   });
 
-  test('los acentos y aliases de marca son acromaticos', () {
+  test('la marca usa lavanda en oscuro y conserva los alias neutros', () {
+    expect(AttraColors.dark.accent, const Color(0xFFB39FFF));
+    expect(AttraColors.dark.accentDeep, const Color(0xFF9677F0));
+    expect(AttraColors.dark.accentSoft, const Color(0xFF302847));
     final Map<String, Color> colors = <String, Color>{
-      'dark.accent': AttraColors.dark.accent,
-      'dark.accentDeep': AttraColors.dark.accentDeep,
-      'dark.accentSoft': AttraColors.dark.accentSoft,
       'light.accent': AttraColors.light.accent,
       'light.accentDeep': AttraColors.light.accentDeep,
       'light.accentSoft': AttraColors.light.accentSoft,
@@ -73,7 +73,8 @@ void main() {
     }
   });
 
-  test('los temas usan primary neutral y reservan el rojo para danger', () {
+  test('los temas usan un acento adaptativo y reservan el rojo para danger',
+      () {
     final Map<String, ({ThemeData theme, AttraColors colors})> themes =
         <String, ({ThemeData theme, AttraColors colors})>{
       'light': (theme: AppTheme.light, colors: AttraColors.light),
@@ -94,8 +95,8 @@ void main() {
         reason: '${entry.key}.primary debe proceder del acento adaptativo',
       );
       expect(
-        _isAchromatic(theme.colorScheme.primary),
-        isTrue,
+        theme.colorScheme.primary,
+        entry.key == 'dark' ? const Color(0xFFB39FFF) : AppColors.brandInk,
         reason: '${entry.key}.primary no debe recuperar un tinte rojo',
       );
       expect(theme.primaryColor, colors.accent);

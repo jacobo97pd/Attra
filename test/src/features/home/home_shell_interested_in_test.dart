@@ -1,3 +1,4 @@
+import 'package:attra/src/widgets/attra_violet.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -209,11 +210,9 @@ void main() {
         reason: 'guardar la lista vacía es justo el fallo');
 
     // No es un modal: la barra de navegación responde.
-    await tester.tap(find.byType(NavigationDestination).at(2));
+    await tester.tap(find.byKey(const ValueKey<String>('violet-tab-2')));
     await _settle(tester);
-    expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        2);
+    expect(tester.widget<VioletDock>(find.byType(VioletDock)).selectedIndex, 2);
     expect(tester.takeException(), isNull);
   });
 

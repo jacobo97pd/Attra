@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'src/widgets/attra_violet.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -111,8 +112,10 @@ class _AttraAppState extends State<AttraApp> with WidgetsBindingObserver {
             bucket: _voiceStorageBucket,
           );
 
+    final PushService pushService = PushService(functions: functions);
     _sessionController = SessionController(
       authService: AuthService(
+        beforeLogout: pushService.unregister,
         firebaseAuth: FirebaseAuth.instance,
         googleSignIn: GoogleSignIn(scopes: const <String>['email']),
       ),
@@ -211,7 +214,6 @@ class _AttraAppState extends State<AttraApp> with WidgetsBindingObserver {
     // Push (FCM): registra el token al iniciar sesión, lo retira al cerrarla.
     // Best-effort (móvil); no-op en web/desktop. La bandeja in-app funciona
     // igual sin push.
-    final PushService pushService = PushService(functions: functions);
     FirebaseAuth.instance.authStateChanges().listen((User? user) {
       if (user != null) {
         pushService.init(user.uid);
@@ -265,27 +267,29 @@ class _AttraAppState extends State<AttraApp> with WidgetsBindingObserver {
                     ? SystemUiOverlayStyle.dark
                     : SystemUiOverlayStyle.light)
                 .copyWith(statusBarColor: Colors.transparent);
-            return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: overlay,
-              child: AnimatedBuilder(
-                animation: AppLockController.instance,
-                builder: (BuildContext context, _) {
-                  final AppLockController lock = AppLockController.instance;
-                  // Hasta saber si hay bloqueo, tapa el contenido (evita que se
-                  // vea algo antes de pedir el PIN al arrancar).
-                  final bool cover = !lock.isLoaded || lock.isLocked;
-                  return Stack(
-                    children: <Widget>[
-                      if (child != null) child,
-                      if (cover && lock.isLoaded)
-                        LockScreen(controller: lock)
-                      else if (cover)
-                        const ColoredBox(color: Color(0xFF0E0E10)),
-                    ],
-                  );
-                },
-              ),
-            );
+            return violetViewport(
+                context,
+                AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: overlay,
+                  child: AnimatedBuilder(
+                    animation: AppLockController.instance,
+                    builder: (BuildContext context, _) {
+                      final AppLockController lock = AppLockController.instance;
+                      // Hasta saber si hay bloqueo, tapa el contenido (evita que se
+                      // vea algo antes de pedir el PIN al arrancar).
+                      final bool cover = !lock.isLoaded || lock.isLocked;
+                      return Stack(
+                        children: <Widget>[
+                          if (child != null) child,
+                          if (cover && lock.isLoaded)
+                            LockScreen(controller: lock)
+                          else if (cover)
+                            const ColoredBox(color: Color(0xFF0E0E10)),
+                        ],
+                      );
+                    },
+                  ),
+                ));
           },
           home: SessionGate(controller: _sessionController),
         );

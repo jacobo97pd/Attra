@@ -47,9 +47,11 @@ class AuthService {
   AuthService({
     required FirebaseAuth firebaseAuth,
     required GoogleSignIn googleSignIn,
+    this.beforeLogout,
   })  : _firebaseAuth = firebaseAuth,
         _googleSignIn = googleSignIn;
 
+  final Future<void> Function()? beforeLogout;
   final FirebaseAuth _firebaseAuth;
   final GoogleSignIn _googleSignIn;
 
@@ -141,10 +143,29 @@ class AuthService {
     }
   }
 
-  Future<void> deleteCurrentUserAccount() async {
+  /// [eraseData] se ejecuta con el acceso ya renovado y justo antes de cerrar
+  /// la cuenta. Así un acceso caducado no deja a nadie sin fotos y con la
+  /// cuenta abierta, y los datos no se quedan si el servidor no limpia.
+  Future<void> deleteCurrentUserAccount(
+      {Future<void> Function()? eraseData}) async {
     final User? user = _firebaseAuth.currentUser;
     if (user == null) {
       throw const AuthFailure('No hay sesion activa para eliminar la cuenta.');
+    }
+
+    if (eraseData != null) {
+      // Firebase exige un acceso de menos de cinco minutos.
+      final DateTime? signedAt;
+      try {
+        signedAt = (await user.getIdTokenResult(true)).authTime;
+      } on FirebaseAuthException catch (error) {
+        throw AuthFailure(_firebaseErrorMessage(error));
+      }
+      if (signedAt == null ||
+          DateTime.now().difference(signedAt) > const Duration(minutes: 4)) {
+        await _reauthenticateForDeletion(user);
+      }
+      await eraseData();
     }
 
     try {
@@ -173,6 +194,7 @@ class AuthService {
 
   Future<void> signOut() async {
     try {
+      await beforeLogout?.call();
       await _firebaseAuth.signOut();
       await _signOutProvidersSilently();
     } on FirebaseAuthException catch (error) {

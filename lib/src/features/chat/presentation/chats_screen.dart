@@ -1,4 +1,8 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import '../../calls/call_panel.dart';
+import '../../calls/calls_inbox.dart';
+import '../../calls/call_service.dart';
+import '../../../widgets/attra_violet.dart';
+import '../../../widgets/attra_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_store_validation_config.dart';
@@ -36,7 +40,10 @@ import '../../../widgets/attra_alive.dart';
 /// Seccion "Chats": arriba los matches nuevos (sin conversacion de texto aun),
 /// abajo las conversaciones activas ordenadas por ultimo mensaje.
 class ChatsScreen extends StatelessWidget {
+  final CallService? calls;
+  bool get callsOnly => calls != null;
   const ChatsScreen({
+    this.calls,
     super.key,
     required this.currentUid,
     required this.chatService,
@@ -199,9 +206,80 @@ class ChatsScreen extends StatelessWidget {
     final ProfileSummary other =
         await summaries.fetch(chat.otherUid(currentUid));
     if (!context.mounted) return;
+    openThread(context, chat.id, other);
+  }
+
+  Future<void> openFromNotification(BuildContext context, String chatId) async {
+    if (chatId.isEmpty || currentUid.isEmpty) return;
+    if (callsOnly) {
+      try {
+        final match = await matchService
+            .observeMatchById(chatId)
+            .first
+            .timeout(const Duration(seconds: 8));
+        if (match == null ||
+            !match.status.isActive ||
+            !match.users.contains(currentUid)) {
+          return;
+        }
+        final other = await summaries.fetch(match.otherUid(currentUid));
+        if (context.mounted) openThread(context, match.id, other);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Match no disponible.')));
+        }
+      }
+      return;
+    }
+    try {
+      final chats = await chatService
+          .observeChats(currentUid)
+          .first
+          .timeout(const Duration(seconds: 10));
+      final chat = chats.firstWhere((c) => c.id == chatId && c.isListed);
+      if (context.mounted) await _open(context, chat);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Conversación no disponible.')));
+      }
+    }
+  }
+
+  Future<void> search(BuildContext context) async {
+    final selection = await showModalBottomSheet<(Chat, ProfileSummary)>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => _ChatSearch(
+          chats: chatService.observeChats(currentUid).first,
+          uid: currentUid,
+          summaries: summaries),
+    );
+    if (!context.mounted || selection == null) return;
+    openThread(context, selection.$1.id, selection.$2);
+  }
+
+  /// Todos los accesos usan las mismas capacidades, consentimientos y límites.
+  void openThread(BuildContext context, String chatId, ProfileSummary other,
+      {bool voice = false, String? draft}) {
+    if (chatId.isEmpty || currentUid.isEmpty) return;
+    if (callsOnly) {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => CallPanel(
+              id: chatId,
+              uid: currentUid,
+              other: other,
+              service: calls!,
+              matches: matchService)));
+      return;
+    }
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ChatDetailScreen(
-        chatId: chat.id,
+        chatId: chatId,
+        voiceHint: voice,
+        initialDraft: draft,
         currentUid: currentUid,
         other: other,
         chatService: chatService,
@@ -238,6 +316,15 @@ class ChatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (callsOnly) {
+      return CallsInbox(
+          key: ValueKey(currentUid),
+          uid: currentUid,
+          service: calls!,
+          matches: matchService,
+          summaries: summaries,
+          discover: onDiscover);
+    }
     // Stream de stories vivas para mostrar el aro en los avatares (map dueño->story).
     return AttraContentFrame(
       child: StreamBuilder<Map<String, List<Story>>>(
@@ -346,17 +433,10 @@ class ChatsScreen extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.only(bottom: AppSpacing.xl),
           children: <Widget>[
-            // Entrada al hub de juegos. Antes solo existía en el estado vacío
-            // de Chats y ni siquiera se pintaba, porque el callback que la
-            // activaba dejó de pasarse: el hub con los cinco juegos quedó
-            // inalcanzable. `_openPlay` siempre tiene salida (usa el callback
-            // externo si llega y, si no, abre la pantalla directamente), así
-            // que la banda nunca lleva a un callejón sin salida.
-            _PlayHubEntry(onTap: () => _openPlay(context)),
             if (nuevos.isNotEmpty) ...<Widget>[
-              const _SectionTitle('Matches nuevos'),
+              const _SectionTitle('Nuevos matches'),
               SizedBox(
-                height: 88 + MediaQuery.textScalerOf(context).scale(13) * 1.4,
+                height: 128 + MediaQuery.textScalerOf(context).scale(13) * 1.4,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.symmetric(
@@ -381,7 +461,7 @@ class ChatsScreen extends StatelessWidget {
               ...myTurn.map((Chat c) => convoRow(c, yourTurn: true)),
               const SizedBox(height: AppSpacing.md),
             ],
-            const _SectionTitle('Conversaciones'),
+            const _SectionTitle('Mensajes'),
             if (rest.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
@@ -394,6 +474,7 @@ class ChatsScreen extends StatelessWidget {
               )
             else
               ...rest.map((Chat c) => convoRow(c)),
+            _PlayHubEntry(onTap: () => _openPlay(context)),
           ],
         );
       },
@@ -624,9 +705,15 @@ class _RingAvatar extends StatelessWidget {
       radius: radius,
       backgroundColor: context.colors.surfaceHigh,
       foregroundColor: context.colors.textPrimary,
-      backgroundImage:
-          photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
-      child: photoUrl.isEmpty ? Text(_initial(name)) : null,
+      child: photoUrl.isEmpty
+          ? Text(_initial(name))
+          : ClipOval(
+              child: AttraImage(
+                  url: photoUrl,
+                  width: radius * 2,
+                  height: radius * 2,
+                  fallbackInitial: name,
+                  alignment: const Alignment(0, -.55))),
     );
     final List<Story>? group = stories;
     if (group == null || group.isEmpty) return avatar;
@@ -683,41 +770,41 @@ class _NewMatchAvatar extends StatelessWidget {
         return InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 92,
-            child: Column(
-              children: <Widget>[
-                Stack(
-                  children: <Widget>[
-                    _RingAvatar(
-                      photoUrl: s.photoUrl,
-                      name: s.displayName,
-                      radius: 30,
-                      stories: stories,
-                      onOpenStory: onOpenStory,
-                    ),
-                    if (chat.hasAttra)
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
+              width: 92,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(fit: StackFit.expand, children: [
+                  VioletPhoto(s.photoUrl, s.displayName),
+                  if (chat.hasAttra)
+                    const Positioned(
+                        top: 6,
+                        right: 6,
                         child: CircleAvatar(
-                          radius: 11,
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primary,
-                          child: Icon(Icons.star,
-                              size: 13,
-                              color: Theme.of(context).colorScheme.onPrimary),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(s.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
+                            radius: 13,
+                            backgroundColor: night,
+                            child: Icon(Icons.star, color: violet, size: 19))),
+                  if (stories?.isNotEmpty == true && onOpenStory != null)
+                    Positioned(
+                        top: 0,
+                        left: 0,
+                        child: IconButton(
+                            tooltip: 'Ver historias',
+                            icon: const Icon(Icons.play_circle,
+                                color: Colors.white),
+                            onPressed: () => onOpenStory!(stories!))),
+                  Positioned(
+                      left: 8,
+                      right: 5,
+                      bottom: 10,
+                      child: Text(s.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              color: Colors.white))),
+                ]),
+              )),
         );
       },
     );
@@ -939,3 +1026,78 @@ class _EmptyAction extends StatelessWidget {
 }
 
 String _initial(String name) => name.isNotEmpty ? name[0].toUpperCase() : '?';
+
+class _ChatSearch extends StatefulWidget {
+  const _ChatSearch(
+      {required this.chats, required this.uid, required this.summaries});
+  final Future<List<Chat>> chats;
+  final String uid;
+  final ProfileSummaryRepository summaries;
+
+  @override
+  State<_ChatSearch> createState() => _ChatSearchState();
+}
+
+class _ChatSearchState extends State<_ChatSearch> {
+  String query = '';
+  late final Future<List<(Chat, ProfileSummary)>> rows = _load();
+
+  Future<List<(Chat, ProfileSummary)>> _load() async {
+    final chats = (await widget.chats).where((c) => c.isListed).toList();
+    final result = <(Chat, ProfileSummary)>[];
+    for (int i = 0; i < chats.length && mounted; i += 10) {
+      result.addAll(await Future.wait(chats.skip(i).take(10).map((chat) async =>
+          (chat, await widget.summaries.fetch(chat.otherUid(widget.uid))))));
+    }
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: EdgeInsets.fromLTRB(
+          18, 18, 18, MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(children: [
+        TextField(
+            autofocus: true,
+            decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: 'Nombre o último mensaje',
+                suffixIcon: IconButton(
+                    tooltip: 'Cerrar',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context))),
+            onChanged: (value) =>
+                setState(() => query = value.toLowerCase().trim())),
+        Expanded(
+            child: FutureBuilder<List<(Chat, ProfileSummary)>>(
+                future: rows,
+                builder: (context, snap) {
+                  if (snap.hasError) {
+                    return const Center(
+                        child: Text('No se han podido cargar los chats.'));
+                  }
+                  if (!snap.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final matches = snap.requireData
+                      .where((row) =>
+                          row.$2.displayName.toLowerCase().contains(query) ||
+                          (row.$1.lastMessage ?? '')
+                              .toLowerCase()
+                              .contains(query))
+                      .toList();
+                  if (matches.isEmpty) {
+                    return const Center(child: Text('Sin coincidencias'));
+                  }
+                  return ListView.builder(
+                      itemCount: matches.length,
+                      itemBuilder: (_, i) => ListTile(
+                          title: Text(matches[i].$2.displayName),
+                          subtitle: Text(
+                              matches[i].$1.lastMessage ?? 'Nuevo match',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
+                          onTap: () => Navigator.pop(context, matches[i])));
+                })),
+      ]));
+}

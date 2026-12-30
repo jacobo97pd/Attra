@@ -1,3 +1,4 @@
+import '../../chat/presentation/chats_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -7,8 +8,11 @@ import 'package:geolocator/geolocator.dart';
 import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_buttons.dart';
 import '../../../widgets/attra_glass.dart';
+import '../../../widgets/attra_violet.dart';
+import 'violet_cover.dart';
 import '../../../widgets/attra_motion.dart';
 
+import '../../ads/data/ads_service.dart';
 import '../../ads/presentation/feed_native_ad_card.dart';
 import '../../ai_visual/data/ai_visual_service.dart';
 import '../../anti_ghosting/data/anti_ghosting_analytics.dart';
@@ -22,7 +26,6 @@ import '../../auth/domain/resolved_place.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/domain/location_refresh_policy.dart';
 import '../../chat/data/chat_service.dart';
-import '../../chat/presentation/chat_detail_screen.dart';
 import '../../match/data/match_service.dart';
 import '../../match/domain/like.dart';
 import '../../match/domain/match_flow_result.dart';
@@ -37,7 +40,6 @@ import '../../social/domain/intent_mode.dart';
 import '../../monetization/data/boost_service.dart';
 import '../../monetization/domain/boost.dart';
 import '../../spark/data/spark_service.dart';
-import '../../spark/presentation/spark_game_screen.dart';
 import '../../stories/data/story_service.dart';
 import '../../stories/domain/story.dart';
 import '../../stories/domain/story_wall.dart';
@@ -76,7 +78,14 @@ import '../../../widgets/attra_alive.dart';
 /// (todas las fotos + datos, estilo Hinge) y swipe horizontal para
 /// pasar (izquierda) o dar like (derecha). Filtrado por interés de género.
 class FeedScreen extends StatefulWidget {
+  final ChatsScreen? conversations;
+
+  /// La app activa la portada nueva. El resto de consumidores puede
+  /// mantener la ficha editorial o probar ambas variantes.
+  final bool violetCover;
   const FeedScreen({
+    this.violetCover = false,
+    this.conversations,
     super.key,
     required this.user,
     required this.onLoadSeedProfiles,
@@ -188,8 +197,7 @@ class FeedScreen extends StatefulWidget {
   /// un aviso pidiendo al usuario que buscara el filtro él mismo.
   final int visualSearchToken;
 
-  /// Comentar una foto es una función Plus. Si es false, el sheet bloquea el
-  /// comentario pero permite enviar Like/Attra sin texto.
+  /// Se conserva la firma anterior, pero los likes no transmiten texto.
   final bool canComment;
 
   /// Si el usuario es Plus (desbloquea filtros avanzados).
@@ -550,8 +558,12 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   /// El orden importa: la lectura de esta sesión es MÁS reciente que la del
   /// documento, y con el orden contrario un refresco no se notaba en el feed
   /// hasta que Firestore devolvía el usuario recargado.
-  double? get _effectiveLat => _deviceLat ?? widget.user?.latitude;
-  double? get _effectiveLng => _deviceLng ?? widget.user?.longitude;
+  double? get _effectiveLat => widget.user?.useLocationForMatching == false
+      ? null
+      : _deviceLat ?? widget.user?.latitude;
+  double? get _effectiveLng => widget.user?.useLocationForMatching == false
+      ? null
+      : _deviceLng ?? widget.user?.longitude;
 
   /// Refresco de ubicación. La DECISIÓN (¿toca? ¿está rancia? ¿hay permiso?)
   /// vive en [LocationRefreshPolicy], que es lógica pura y testeable; aquí solo
@@ -693,7 +705,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     Duration? awayFor,
   }) async {
     final AppUser? user = widget.user;
-    if (user == null) return false;
+    if (user == null || !user.useLocationForMatching) return false;
     if (trigger == LocationRefreshTrigger.manual) {
       setState(() => _locationRefreshing = true);
     }
@@ -1429,7 +1441,25 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
       // destino (así un fix nuevo en casa no recarga nada).
       _loadedLat = (travelingPending || aiSearchPending) ? null : _effectiveLat;
       _loadedLng = (travelingPending || aiSearchPending) ? null : _effectiveLng;
-      final List<SeedProfile> all = await widget.onLoadSeedProfiles();
+      final List<SeedProfile> all = List.of(await widget.onLoadSeedProfiles());
+      final criteria = _appliedFilters;
+      final ranks = <String, int>{};
+      final prefs = <String, String>{
+        ...criteria.details,
+        if (criteria.ethnicity != null) 'ethnicity': criteria.ethnicity!,
+        if (criteria.religion != null) 'religion': criteria.religion!,
+      };
+      if (prefs.isNotEmpty && all.isNotEmpty) {
+        for (int i = 0; i < all.length; i += 100) {
+          ranks.addAll(await widget.matchService.filterCandidates(
+            all.skip(i).take(100).map((p) => p.id).toList(),
+            prefs,
+            prefs.keys.where(criteria.isDealbreaker).toSet(),
+          ));
+          if (!mounted || generation != _loadGeneration) return;
+        }
+        all.removeWhere((p) => !ranks.containsKey(p.id));
+      }
       // Excluidos, SEPARADOS POR MOTIVO (likes, pases, matches, bloqueos).
       FeedExclusions exclusions = const FeedExclusions();
       if (myUid.isNotEmpty) {
@@ -1647,7 +1677,8 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
             .toList(growable: false);
       }
       Map<String, ActiveBoost> activeBoosts = const <String, ActiveBoost>{};
-      final BoostService? boostService = widget.boostService;
+      final BoostService? boostService =
+          _callsOnly ? null : widget.boostService;
       if (boostService != null && filtered.isNotEmpty) {
         try {
           activeBoosts = await boostService.fetchActiveBoostsForUsers(
@@ -1715,6 +1746,15 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
       // sacaba SIEMPRE los mismos 12 y el resto de pases eran inalcanzables. La
       // segunda vuelta ya es un grupo pequeño y pedido a mano, y su pantalla
       // promete enseñar a "las N personas que pasaste".
+      // Dentro de cada grupo de prioridad se mantiene el orden orgánico.
+      if (ranks.isNotEmpty && !aiSearch) {
+        final previous = filtered;
+        filtered = [
+          for (int hits = prefs.length; hits >= 0; hits--)
+            for (final person in previous)
+              if ((ranks[person.id] ?? 0) == hits) person,
+        ];
+      }
       if (!aiSearch &&
           !_secondRound &&
           (widget.user?.slowDatingEnabled ?? false)) {
@@ -1764,9 +1804,9 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
           visualOff: res.visualOff,
         );
       }
-      // Plus/Pro: quién te ha dado like -> badge + prioridad al frente del feed.
+      // En la experiencia de llamadas la señal de interés es igual para todos.
       Set<String> likedMe = const <String>{};
-      if (widget.canSeeLikedMe && myUid.isNotEmpty) {
+      if ((_callsOnly || widget.canSeeLikedMe) && myUid.isNotEmpty) {
         try {
           final List<Like> received =
               await widget.matchService.observeReceivedLikes(myUid).first;
@@ -1879,7 +1919,9 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   }) {
     // Tras varios perfiles, inserta una ad card (si procede). No al arrancar.
     _swipesSinceAd++;
-    final bool showAd = widget.adsEnabled && _swipesSinceAd >= _adFrequency;
+    final bool showAd = widget.adsEnabled &&
+        AdsService.instance.supported &&
+        _swipesSinceAd >= _adFrequency;
     final String? currentUid = _profileAtIndex()?.id;
     final String? acted = targetUid ?? currentUid;
     setState(() {
@@ -2037,8 +2079,8 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   /// Tramo vigente, recalculado desde los props en cada lectura (el plan cambia
   /// en caliente).
   RewindTier get _rewindTier => RewindTier.forPlan(
-        canRewind: widget.canRewind,
-        unlimited: widget.rewindUnlimited,
+        canRewind: _callsOnly || widget.canRewind,
+        unlimited: _callsOnly || widget.rewindUnlimited,
       );
 
   /// La marcha atrás con el tramo de AHORA. Es lo que se pinta y lo que se
@@ -2073,7 +2115,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                 state.history.isEmpty ? null : state.history.last.targetUid,
             meta: <String, dynamic>{'tier': _planLabel});
         _snack(state.lockedMessage);
-        widget.onOpenUpgrade?.call();
+        if (!_callsOnly) widget.onOpenUpgrade?.call();
         return;
       case RewindStatus.empty:
         // Sin nada guardado el botón no puede quedarse mudo: parecería roto.
@@ -2201,6 +2243,8 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   /// debe abortar la acción. Nunca bloquea acciones de seguridad ni en modo
   /// ocupado, y solo si el flag está activo.
   Future<bool> _pendingBlocks({required bool isAttra}) async {
+    // El historial de mensajes no limita el acceso a las llamadas.
+    if (_callsOnly) return false;
     final AntiGhostingConfig? cfg = widget.antiGhostingConfig;
     final PendingConversationsController? pc = widget.pendingController;
     if (cfg == null || pc == null || !cfg.enabled || !cfg.pendingLimitEnabled) {
@@ -2234,8 +2278,6 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _onLikeProfile(SeedProfile profile) async {
-    widget.metrics
-        ?.log(FeedMetricsService.likeSent, uid: _uid, targetUid: profile.id);
     // Sin SnackBar de "Like enviado / Deshacer": era la ÚNICA forma de volver
     // atrás y duraba 4 segundos. Ahora deshacer es un botón permanente (en la
     // tarjeta y en el visor a ciegas), así que el aviso fugaz solo tapaba la
@@ -2246,13 +2288,16 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _onPass(SeedProfile profile) async {
-    widget.metrics
-        ?.log(FeedMetricsService.nopeSent, uid: _uid, targetUid: profile.id);
     _advance(targetUid: profile.id, rewindAction: FeedActionKind.pass);
     _markSending(1);
     try {
       await widget.matchService.passProfile(profile.id);
+      widget.metrics
+          ?.log(FeedMetricsService.nopeSent, uid: _uid, targetUid: profile.id);
     } catch (_) {
+      if (!mounted) return;
+      _undoAdvance(profile.id);
+      _snack('No se pudo confirmar el pase. Inténtalo de nuevo.');
       // Descartar es best-effort: el gesto SE QUEDA en el historial aunque
       // falle. Deshacerlo entonces no encuentra dislike, el backend contesta
       // `rewound: false` y `_onRewind` repone a la persona sin cobrar la marcha
@@ -2262,39 +2307,32 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Super Attra desde el muro a ciegas.
-  ///
-  /// Es la MISMA acción que el Attra de la tarjeta de perfil: mismo gate de
-  /// pendientes, mismo saldo, mismo evento `attraSent`, mismo `sendAttra` y el
-  /// mismo borrado del historial de rewind (un Attra no se deshace). Lo único
-  /// que no lleva es `targetPhotoId`/comentario: a ciegas no hay una foto del
-  /// perfil que señalar, y mandar el id de una historia como si fuera una foto
-  /// de perfil dejaría likes apuntando a media que caduca en 72 h.
+  /// Desde el perfil o el muro a ciegas. El Super Like no incluye texto,
+  /// no revela detalles de las historias y no se puede deshacer.
   Future<void> _onSuperAttra(SeedProfile profile) async {
     if (await _pendingBlocks(isAttra: true)) return;
-    if (!mounted) return;
-    if (widget.attrasBalance <= 0) {
-      _snack('No tienes Attras suficientes.');
-      return;
-    }
-    widget.metrics
-        ?.log(FeedMetricsService.attraSent, uid: _uid, targetUid: profile.id);
+    if (!mounted || _sending > 0 || _rewinding) return;
+    // El servidor decide si queda el Super Like semanal, incluso con saldo cero.
     _advance(targetUid: profile.id, notRewindable: true);
     await _sendAndHandle(
-        () => widget.matchService.sendAttra(profile.id), profile);
+        () => widget.matchService.sendAttra(profile.id), profile,
+        isAttra: true);
   }
+
+  bool get _callsOnly => widget.violetCover || widget.conversations != null;
 
   Future<void> _onRespondToPhoto(
     SeedProfile profile,
     AdditionalPhoto photo,
     PhotoResponseKind kind,
   ) async {
+    if (_callsOnly) return;
     if (await _pendingBlocks(isAttra: kind == PhotoResponseKind.attra)) {
       return;
     }
     if (!mounted) return;
     if (kind == PhotoResponseKind.attra && widget.attrasBalance <= 0) {
-      _snack('No tienes Attras suficientes.');
+      _snack('Ya usaste tu Super Like semanal');
       return;
     }
     final PhotoResponseResult? res = await PhotoResponseSheet.show(
@@ -2303,7 +2341,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
       name: profile.displayName,
       photoUrl: photo.url,
       attraBalance: widget.attrasBalance,
-      canComment: widget.canComment,
+      canComment: false,
     );
     if (res == null || !mounted) return;
     final String? photoId = photo.storagePath.isNotEmpty
@@ -2312,22 +2350,17 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
             ? photo.url
             : null;
     if (res.kind == PhotoResponseKind.like) {
-      widget.metrics
-          ?.log(FeedMetricsService.likeSent, uid: _uid, targetUid: profile.id);
       _advance(targetUid: profile.id, rewindAction: FeedActionKind.like);
       await _sendAndHandle(
-        () => widget.matchService
-            .sendLike(profile.id, targetPhotoId: photoId, comment: res.comment),
+        () => widget.matchService.sendLike(profile.id, targetPhotoId: photoId),
         profile,
       );
     } else {
-      widget.metrics
-          ?.log(FeedMetricsService.attraSent, uid: _uid, targetUid: profile.id);
       _advance(targetUid: profile.id, notRewindable: true);
       await _sendAndHandle(
-        () => widget.matchService.sendAttra(profile.id,
-            targetPhotoId: photoId, comment: res.comment),
+        () => widget.matchService.sendAttra(profile.id, targetPhotoId: photoId),
         profile,
+        isAttra: true,
       );
     }
   }
@@ -2340,13 +2373,14 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   /// persona seguía delante y un pase le escribía un dislike a un match.
   Future<void> _onRespondToPrompt(
       SeedProfile profile, PublicPrompt prompt) async {
+    if (_callsOnly) return;
     final PhotoResponseResult? res = await PromptResponseSheet.show(
       context,
       name: profile.displayName,
       question: prompt.question,
       answer: prompt.answer,
       attraBalance: widget.attrasBalance,
-      canComment: widget.canComment,
+      canComment: false,
     );
     if (res == null || !mounted) return;
     final bool isAttra = res.kind == PhotoResponseKind.attra;
@@ -2355,14 +2389,12 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     if (await _pendingBlocks(isAttra: isAttra)) return;
     if (!mounted) return;
     if (isAttra && widget.attrasBalance <= 0) {
-      _snack('No tienes Attras suficientes.');
+      _snack('Ya usaste tu Super Like semanal');
       return;
     }
     // `targetUid` explícito: con la hoja abierta el muro puede haberse
     // recompuesto y la carta actual ser ya otra persona (ver [_advance]).
     if (!isAttra) {
-      widget.metrics
-          ?.log(FeedMetricsService.likeSent, uid: _uid, targetUid: profile.id);
       _advance(targetUid: profile.id, rewindAction: FeedActionKind.like);
       await _sendAndHandle(
         () => widget.matchService.sendLike(
@@ -2370,13 +2402,10 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
           promptId: prompt.id,
           promptQuestion: prompt.question,
           promptAnswer: prompt.answer,
-          comment: res.comment,
         ),
         profile,
       );
     } else {
-      widget.metrics
-          ?.log(FeedMetricsService.attraSent, uid: _uid, targetUid: profile.id);
       _advance(targetUid: profile.id, notRewindable: true);
       await _sendAndHandle(
         () => widget.matchService.sendAttra(
@@ -2384,9 +2413,9 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
           promptId: prompt.id,
           promptQuestion: prompt.question,
           promptAnswer: prompt.answer,
-          comment: res.comment,
         ),
         profile,
+        isAttra: true,
       );
     }
   }
@@ -2419,13 +2448,18 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _sendAndHandle(
-      Future<MatchFlowResult> Function() call, SeedProfile profile) async {
+      Future<MatchFlowResult> Function() call, SeedProfile profile,
+      {bool isAttra = false}) async {
     final MatchFlowResult result;
     _markSending(1);
     try {
       result = await call();
-    } on MatchServiceException catch (error) {
-      _snack(error.message);
+    } catch (error) {
+      if (!mounted) return;
+      _undoAdvance(profile.id);
+      _snack(error is MatchServiceException
+          ? error.message
+          : 'No se pudo confirmar el envío. Revisa la conexión.');
       return;
     } finally {
       // Se suelta ANTES de los diálogos (match, revelado): son del usuario, no
@@ -2435,36 +2469,41 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     try {
+      if (result.outcome == MatchOutcome.matched ||
+          result.outcome == MatchOutcome.liked) {
+        widget.metrics?.log(
+            isAttra
+                ? FeedMetricsService.attraSent
+                : FeedMetricsService.likeSent,
+            uid: _uid,
+            targetUid: profile.id);
+      }
       switch (result.outcome) {
         case MatchOutcome.matched:
           _removeRewindActionFor(profile.id);
           widget.metrics?.log(FeedMetricsService.matchCreated,
               uid: _uid, targetUid: profile.id);
-          final String matchChatId = result.chatId ?? '';
+          final String matchId = result.matchId ?? result.chatId ?? '';
+          bool openedCall = false;
           await showMatchCreatedDialog(
             context,
             name: profile.displayName,
             photoUrl: profile.primaryPhotoUrl,
-            hasAttra: false,
+            hasAttra: isAttra,
             currentUserPhotoUrl: widget.user?.photoUrl,
             sharedInterests: _sharedInterestsWith(profile),
-            originComment: result.message,
-            onOpenChat: () => _openChat(matchChatId, profile),
-            onSendFirstMessage: matchChatId.isEmpty
+            onOpenChat: matchId.isEmpty || widget.conversations == null
                 ? null
-                : (String text) => widget.chatService
-                    .sendMessage(chatId: matchChatId, text: text),
-            onPlaySpark: (widget.sparkEnabled &&
-                    widget.sparkService != null &&
-                    matchChatId.isNotEmpty)
-                ? () => _playSpark(matchChatId, profile)
-                : null,
+                : () {
+                    openedCall = true;
+                    _proposeCall(matchId, profile);
+                  },
           );
           // La recompensa del muro a ciegas: hasta aquí solo se han visto
           // nombre, edad e historias. Solo se revela cuando el match viene del
           // muro; en el feed de perfiles ya se había visto todo y este paso
           // sobraría.
-          if (_storyWallActive && mounted) {
+          if (!openedCall && _storyWallActive && mounted) {
             await _revealProfile(profile);
           }
           break;
@@ -2474,20 +2513,24 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
           // hasta la siguiente recarga, sin like, sin aviso a nadie y sin
           // marcha atrás para Free.
           _undoAdvance(profile.id);
-          _snack('Has alcanzado tu límite de likes de hoy.');
-          if (!_likeLimitPaywallShown) {
+          _snack('Has alcanzado el límite de likes de hoy (25).');
+          if (!_callsOnly && !_likeLimitPaywallShown) {
             _likeLimitPaywallShown = true;
             widget.onOpenUpgrade?.call();
           }
           break;
         case MatchOutcome.insufficientAttras:
-          _snack('No tienes Attras suficientes.');
+          _undoAdvance(profile.id);
+          _snack('Ya usaste tu Super Like semanal');
           break;
         case MatchOutcome.blocked:
           _snack('No puedes interactuar con este perfil.');
           break;
         case MatchOutcome.liked:
+          break;
         case MatchOutcome.error:
+          _undoAdvance(profile.id);
+          _snack('No se pudo confirmar el envío. Inténtalo de nuevo.');
           break;
         case MatchOutcome.alreadyLiked:
           _removeRewindActionFor(profile.id);
@@ -2519,49 +2562,20 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// Attra Spark (juego de 5 min) recién creado el match.
-  Future<void> _playSpark(String matchId, SeedProfile profile) async {
-    final SparkService? spark = widget.sparkService;
-    if (spark == null || matchId.isEmpty) return;
-    try {
-      final String sessionId = await spark.invite(
-        matchId: matchId,
-        hostUid: _uid,
-        guestUid: profile.id,
-      );
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => SparkGameScreen(
-          service: spark,
-          matchId: matchId,
-          sessionId: sessionId,
-          currentUid: _uid,
-          otherName: profile.displayName,
-          onOpenChat: () => _openChat(matchId, profile),
-        ),
-      ));
-    } on Exception {
-      if (mounted) _snack('No se pudo iniciar el juego.');
-    }
-  }
-
-  void _openChat(String chatId, SeedProfile profile) {
-    if (chatId.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ChatDetailScreen(
-        onOpenUpgrade: widget.onOpenUpgrade,
-        chatId: chatId,
-        currentUid: widget.user?.uid ?? '',
-        other: ProfileSummary(
+  void _proposeCall(String matchId, SeedProfile profile) {
+    if (!mounted || matchId.isEmpty) return;
+    widget.conversations?.openThread(
+        context,
+        matchId,
+        ProfileSummary(
           uid: profile.id,
           displayName: profile.displayName,
           photoUrl: profile.primaryPhotoUrl,
-        ),
-        chatService: widget.chatService,
-        matchService: widget.matchService,
-        metrics: widget.metrics,
-      ),
-    ));
+          verified: profile.verified,
+          age: profile.age,
+          city: profile.city,
+          interests: profile.interests,
+        ));
   }
 
   Future<void> _openFilters() async {
@@ -2606,7 +2620,8 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
       locked: locked,
       onTap: () async {
         if (locked) {
-          final VoidCallback? upgrade = widget.onOpenUpgrade;
+          final VoidCallback? upgrade =
+              _callsOnly ? null : widget.onOpenUpgrade;
           upgrade != null ? upgrade() : await _openFilters();
           return;
         }
@@ -3011,7 +3026,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     final String missing =
         ai.skipped > 0 ? ' Faltan ${ai.skipped} perfiles por analizar.' : '';
     final String text = inactive
-        ? 'Filtro IA guardado (${ai.label}): no se aplica, es de Attra Pro'
+        ? 'Filtro IA guardado (${ai.label}): no está disponible en esta cuenta'
         : ai.visualOff
             ? 'Búsqueda IA a medias (${ai.label}): no se ha podido analizar el '
                 'texto, así que el orden sale sólo de los datos del perfil.'
@@ -3227,17 +3242,20 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     ];
     return Column(
       children: <Widget>[
-        FeedTopBar(
-          collapsed: chromeHidden,
-          title: _cardProfile?.displayName ?? '',
-          filters: _filterBar(),
-        ),
+        if (!widget.violetCover || _cardProfile == null || banners.isNotEmpty)
+          FeedTopBar(
+            collapsed: chromeHidden,
+            title: _cardProfile?.displayName ?? '',
+            filters: _filterBar(),
+          ),
         // La barra de arriba ya ha consumido la zona de estado: sin quitarla
         // aquí, el SafeArea de la ficha la volvía a sumar y dejaba un hueco.
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: true,
+            removeTop: !widget.violetCover ||
+                _cardProfile == null ||
+                banners.isNotEmpty,
             child: Column(
               children: <Widget>[
                 // Los avisos se pliegan con los filtros: al leer una ficha
@@ -3253,7 +3271,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                 Expanded(
                   child: NotificationListener<ScrollNotification>(
                     onNotification: _onCardScroll,
-                    child: _buildContent(context),
+                    child: _buildContent(context, showHeader: banners.isEmpty),
                   ),
                 ),
               ],
@@ -3264,7 +3282,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(BuildContext context, {required bool showHeader}) {
     // Con el muro activo, el pool no vale de nada hasta que llegan las
     // historias: pintarlo antes enseñaría un instante el feed de PERFILES, que
     // es justo lo que el "a ciegas" evita. Mientras el flag remoto no ha
@@ -3329,18 +3347,94 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     final List<Story> stories = _storyWallActive
         ? (_storiesByOwner[profile.id] ?? const <Story>[])
         : const <Story>[];
+    final lat = _effectiveLat;
+    final lng = _effectiveLng;
+    final distance = lat != null &&
+            lng != null &&
+            profile.lat != null &&
+            profile.lng != null &&
+            !_travelEffective &&
+            _aiSearch == null
+        ? 'a unos ${LocationRefreshPolicy.distanceKm(lat, lng, profile.lat!, profile.lng!).round().clamp(1, 20038)} km'
+        : '';
     return SafeArea(
+      top: false,
+      bottom: false,
       child: AttraContentFrame(
         child: AnimatedPadding(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : const Duration(milliseconds: 220),
           curve: Curves.easeOut,
-          padding: likedMe
-              ? const EdgeInsets.fromLTRB(4, 4, 4, 4)
-              : const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          padding: widget.violetCover && stories.isEmpty
+              ? EdgeInsets.zero
+              : const EdgeInsets.all(8),
           child: _SwipeCard(
+            shared: _sharedInterestsWith(profile),
             key: const ValueKey<String>('feed-swipe-card'),
+            distance: distance,
+            onSuperLike: () => _onSuperAttra(profile),
+            onExpand: () => widget.metrics?.log(
+                FeedMetricsService.profileOpened,
+                uid: _uid,
+                targetUid: profile.id),
+            violetCover: widget.violetCover,
+            callsOnly: _callsOnly,
+            header: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 6, 14, 0),
+                child: LayoutBuilder(builder: (context, box) {
+                  final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+                    _RewindCardButton(
+                      state: _rewindState,
+                      busy: _rewinding,
+                      waiting: _sending > 0,
+                      onPressed: _onRewind,
+                    ),
+                    const SizedBox(width: 4),
+                    _SafetyCardButton(
+                        onPressed: () => _openSafetyMenu(profile)),
+                  ]);
+                  if (!showHeader) {
+                    return Align(
+                        alignment: Alignment.centerRight, child: tools);
+                  }
+                  final title = Row(children: [
+                    Expanded(
+                        child: Semantics(
+                      button: true,
+                      label: 'Filtros rápidos',
+                      child: GestureDetector(
+                        onTap: () => showModalBottomSheet<void>(
+                          context: context,
+                          builder: (_) => SafeArea(
+                              child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: _filterBar(),
+                          )),
+                        ),
+                        child:
+                            const VioletTitle('attra', size: 42, white: true),
+                      ),
+                    )),
+                    ...widget.headerActions,
+                    VioletCircle(Icons.tune_rounded, 'Filtros', _openFilters),
+                  ]);
+                  // Reservar hueco para la marca incluso con notificaciones y directo.
+                  if (box.maxWidth < 266 + 48 * widget.headerActions.length) {
+                    return Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [title, const SizedBox(height: 4), tools]);
+                  }
+                  return Row(children: [
+                    Expanded(child: title),
+                    const SizedBox(width: 4),
+                    tools,
+                  ]);
+                }),
+              ),
+            ),
             profile: profile,
             likedMe: likedMe,
             stories: stories,
@@ -3520,7 +3614,21 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
 }
 
 class _SwipeCard extends StatefulWidget {
+  final Widget header;
+  final String distance;
+  final VoidCallback onExpand;
+  final VoidCallback onSuperLike;
+  final bool violetCover;
+  final bool callsOnly;
+  final List<String> shared;
   const _SwipeCard({
+    required this.shared,
+    required this.callsOnly,
+    required this.violetCover,
+    required this.header,
+    required this.distance,
+    required this.onExpand,
+    required this.onSuperLike,
     super.key,
     required this.profile,
     required this.onBeforeLike,
@@ -3649,6 +3757,12 @@ class _SwipeCardState extends State<_SwipeCard>
   }
 
   Future<void> _trySwipe(bool like) async {
+    if (_controller.isAnimating ||
+        widget.rewinding ||
+        widget.pendingSend ||
+        _checkingLike) {
+      return;
+    }
     if (!like) {
       triggerSwipe(false);
       return;
@@ -3679,7 +3793,12 @@ class _SwipeCardState extends State<_SwipeCard>
   void _onDragUpdate(DragUpdateDetails d) {
     // Mientras se deshace un gesto la tarjeta no acepta otro: la marcha atrás
     // está a punto de recolocar el muro y el like caería sobre quien no es.
-    if (_checkingLike || widget.rewinding) return;
+    if (_checkingLike ||
+        widget.rewinding ||
+        widget.pendingSend ||
+        _controller.isAnimating) {
+      return;
+    }
     final bool counted = _dx.abs() > _threshold;
     _dx += d.delta.dx;
     // Un toque al cruzar: a partir de aquí, soltar ya cuenta.
@@ -3688,6 +3807,7 @@ class _SwipeCardState extends State<_SwipeCard>
   }
 
   void _onDragEnd(DragEndDetails d) {
+    if (_controller.isAnimating || _checkingLike || widget.pendingSend) return;
     if (widget.rewinding) {
       _runTo(0);
       return;
@@ -3726,35 +3846,70 @@ class _SwipeCardState extends State<_SwipeCard>
                 allSeen: widget.storySeen,
                 onTap: widget.onOpenStory ?? () {},
               )
-            : DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-                  // Realce editorial para quien te dio like: borde limpio, sin
-                  // convertir una señal relacional en una alerta roja.
-                  border: widget.likedMe
-                      ? Border.all(color: context.colors.accent, width: 2)
-                      : null,
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-                  child: Material(
-                    color: Theme.of(context).colorScheme.surface,
-                    child: _ProfileDetail(
-                      profile: widget.profile,
-                      likedMe: widget.likedMe,
-                      // El aro de "tiene historia" sobre la foto de perfil
-                      // pertenecía al mundo anterior (tira de stories + feed de
-                      // perfiles). Aquí ya no puede darse: si hay historias, la
-                      // tarjeta es la pila, no este perfil.
-                      hasStory: false,
-                      storySeen: widget.storySeen,
-                      onOpenStory: widget.onOpenStory,
-                      onRespondToPhoto: widget.onRespondToPhoto,
-                      onRespondToPrompt: widget.onRespondToPrompt,
+            : !widget.violetCover
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+                      // Realce editorial para quien te dio like: borde limpio, sin
+                      // convertir una señal relacional en una alerta roja.
+                      border: widget.likedMe
+                          ? Border.all(color: context.colors.accent, width: 2)
+                          : null,
                     ),
-                  ),
-                ),
-              );
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+                      child: Material(
+                        color: Theme.of(context).colorScheme.surface,
+                        child: _ProfileDetail(
+                          profile: widget.profile,
+                          likedMe: widget.likedMe,
+                          // El aro de "tiene historia" sobre la foto de perfil
+                          // pertenecía al mundo anterior (tira de stories + feed de
+                          // perfiles). Aquí ya no puede darse: si hay historias, la
+                          // tarjeta es la pila, no este perfil.
+                          hasStory: false,
+                          storySeen: widget.storySeen,
+                          onOpenStory: widget.onOpenStory,
+                          readOnly: widget.callsOnly,
+                          onRespondToPhoto: widget.onRespondToPhoto,
+                          onRespondToPrompt: widget.onRespondToPrompt,
+                        ),
+                      ),
+                    ),
+                  )
+                : VioletCover(
+                    shared: widget.shared,
+                    key: ValueKey(widget.profile.id),
+                    person: widget.profile,
+                    distance: widget.distance,
+                    likedMe: widget.likedMe,
+                    onExpand: widget.onExpand,
+                    onSuperLike: widget.onSuperLike,
+                    header: widget.header,
+                    busy: widget.pendingSend || widget.rewinding,
+                    onLike: () => _trySwipe(true),
+                    onPass: _passFromControl,
+                    onPrompt: widget.onRespondToPrompt,
+                    onSafety: widget.onSafetyMenu,
+                    details: (page) => Scaffold(
+                      appBar: AppBar(
+                          title: Text(widget.profile.displayName),
+                          actions: [
+                            _SafetyCardButton(onPressed: widget.onSafetyMenu)
+                          ]),
+                      body: SafeArea(
+                          child: _ProfileDetail(
+                        profile: widget.profile,
+                        likedMe: widget.likedMe,
+                        hasStory: false,
+                        storySeen: widget.storySeen,
+                        onOpenStory: widget.onOpenStory,
+                        readOnly: true,
+                        onRespondToPhoto: widget.onRespondToPhoto,
+                        onRespondToPrompt: widget.onRespondToPrompt,
+                      )),
+                    ),
+                  );
 
         return AnimatedBuilder(
           animation: _motion,
@@ -3791,30 +3946,31 @@ class _SwipeCardState extends State<_SwipeCard>
                       // lado y NO abajo a la izquierda: ahí la tarjeta ya tiene el
                       // botón de Attra a la foto y el badge de "te dio like" ocupa
                       // la esquina de arriba.
-                      Positioned(
-                        top: 12,
-                        right: 12,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            AttraGlassPillButton(
-                              key: const ValueKey<String>(
-                                  'feed-pass-profile-button'),
-                              label: 'Pasar',
-                              onPressed: canPass ? _passFromControl : null,
-                            ),
-                            const SizedBox(width: 8),
-                            _RewindCardButton(
-                              state: widget.rewind,
-                              busy: widget.rewinding,
-                              waiting: widget.pendingSend,
-                              onPressed: widget.onRewind,
-                            ),
-                            const SizedBox(width: 8),
-                            _SafetyCardButton(onPressed: widget.onSafetyMenu),
-                          ],
+                      if (widget.stories.isNotEmpty || !widget.violetCover)
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              AttraGlassPillButton(
+                                key: const ValueKey<String>(
+                                    'feed-pass-profile-button'),
+                                label: 'Pasar',
+                                onPressed: canPass ? _passFromControl : null,
+                              ),
+                              const SizedBox(width: 8),
+                              _RewindCardButton(
+                                state: widget.rewind,
+                                busy: widget.rewinding,
+                                waiting: widget.pendingSend,
+                                onPressed: widget.onRewind,
+                              ),
+                              const SizedBox(width: 8),
+                              _SafetyCardButton(onPressed: widget.onSafetyMenu),
+                            ],
+                          ),
                         ),
-                      ),
                       Positioned(
                         top: 24,
                         left: 20,
@@ -3932,7 +4088,7 @@ class _SafetyCardButton extends StatelessWidget {
       key: const ValueKey<String>('feed-safety-button'),
       tooltip: 'Reportar o bloquear',
       onPressed: onPressed,
-      icon: const Icon(Icons.more_vert, color: Colors.white, size: 22),
+      icon: const Icon(Icons.more_horiz, color: Colors.white, size: 22),
     );
   }
 }
@@ -3940,7 +4096,9 @@ class _SafetyCardButton extends StatelessWidget {
 /// Contenido del perfil con scroll vertical: foto principal, nota de identidad,
 /// datos, bio, intereses y el resto de fotos y respuestas personales debajo.
 class _ProfileDetail extends StatelessWidget {
+  final bool readOnly;
   const _ProfileDetail({
+    required this.readOnly,
     required this.profile,
     required this.onRespondToPhoto,
     required this.onRespondToPrompt,
@@ -3988,7 +4146,7 @@ class _ProfileDetail extends StatelessWidget {
           child: _PhotoWithAction(
             photo: photo,
             name: profile.displayName,
-            onRespond: onRespondToPhoto,
+            onRespond: readOnly ? null : onRespondToPhoto,
           ),
         ),
       ));
@@ -3999,7 +4157,7 @@ class _ProfileDetail extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: _PromptCard(
             prompt: prompt,
-            onRespond: () => onRespondToPrompt(prompt),
+            onRespond: readOnly ? null : () => onRespondToPrompt(prompt),
           ),
         ));
         promptIndex++;
@@ -4012,7 +4170,7 @@ class _ProfileDetail extends StatelessWidget {
         padding: const EdgeInsets.only(top: AppSpacing.sm),
         child: _PromptCard(
           prompt: prompt,
-          onRespond: () => onRespondToPrompt(prompt),
+          onRespond: readOnly ? null : () => onRespondToPrompt(prompt),
         ),
       ));
       promptIndex++;
@@ -4049,7 +4207,7 @@ class _ProfileDetail extends StatelessWidget {
           child: _PhotoWithAction(
             photo: primary,
             name: profile.displayName,
-            onRespond: onRespondToPhoto,
+            onRespond: readOnly ? null : onRespondToPhoto,
             hasStory: hasStory,
             storySeen: storySeen,
             onOpenStory: onOpenStory,
@@ -4140,20 +4298,22 @@ class _PromptCard extends StatelessWidget {
   const _PromptCard({required this.prompt, required this.onRespond});
 
   final PublicPrompt prompt;
-  final VoidCallback onRespond;
+  final VoidCallback? onRespond;
 
   @override
   Widget build(BuildContext context) {
     return AttraPromptNote(
       question: prompt.question,
       answer: prompt.answer,
-      trailing: IconButton.filledTonal(
-        key: ValueKey<String>('feed-prompt-respond-${prompt.id}'),
-        tooltip: 'Responder a esta pregunta',
-        onPressed: onRespond,
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: const Icon(Icons.favorite_border_rounded),
-      ),
+      trailing: onRespond == null
+          ? null
+          : IconButton.filledTonal(
+              key: ValueKey<String>('feed-prompt-respond-${prompt.id}'),
+              tooltip: 'Responder a esta pregunta',
+              onPressed: onRespond,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.favorite_border_rounded),
+            ),
     );
   }
 }
@@ -4171,7 +4331,7 @@ class _PhotoWithAction extends StatelessWidget {
 
   final AdditionalPhoto? photo;
   final String name;
-  final void Function(AdditionalPhoto photo, PhotoResponseKind kind) onRespond;
+  final void Function(AdditionalPhoto photo, PhotoResponseKind kind)? onRespond;
   final bool hasStory;
   final bool storySeen;
   final VoidCallback? onOpenStory;
@@ -4193,7 +4353,7 @@ class _PhotoWithAction extends StatelessWidget {
           storySeen: storySeen,
           onOpenStory: onOpenStory,
         ),
-        if (p != null) ...<Widget>[
+        if (p != null && onRespond != null) ...<Widget>[
           Positioned(
             left: 12,
             bottom: 12,
@@ -4202,7 +4362,7 @@ class _PhotoWithAction extends StatelessWidget {
               label: 'Enviar un Attra a esta foto',
               backgroundColor: AppColors.gold,
               foregroundColor: AppColors.black,
-              onTap: () => onRespond(p, PhotoResponseKind.attra),
+              onTap: () => onRespond!(p, PhotoResponseKind.attra),
               child: const Text(
                 'A',
                 style: TextStyle(
@@ -4219,11 +4379,11 @@ class _PhotoWithAction extends StatelessWidget {
             bottom: 12,
             child: _PhotoActionButton(
               key: ValueKey<String>('feed-photo-like-action-$photoId'),
-              label: 'Enviar un Like o comentario a esta foto',
+              label: 'Enviar un like a esta foto',
               backgroundColor: Colors.white,
               foregroundColor: AppColors.black,
-              onTap: () => onRespond(p, PhotoResponseKind.like),
-              child: const Icon(Icons.add_comment_outlined, size: 22),
+              onTap: () => onRespond!(p, PhotoResponseKind.like),
+              child: const Icon(Icons.favorite_outline_rounded, size: 22),
             ),
           ),
         ],

@@ -342,7 +342,7 @@ void main() {
 
     await _dar(tester);
     // El diálogo de match se lleva el foco; se cierra para volver al feed.
-    await tester.tap(find.text('Seguir viendo'));
+    await tester.tap(find.text('Seguir descubriendo'));
     await tester.pumpAndSettle();
 
     await tester.tap(boton);
@@ -376,7 +376,7 @@ void main() {
     await _pasar(tester);
     final String m = _quien(tester);
     await _dar(tester);
-    await tester.tap(find.text('Seguir viendo'));
+    await tester.tap(find.text('Seguir descubriendo'));
     await tester.pumpAndSettle();
     final String q = _quien(tester);
     await _pasar(tester);

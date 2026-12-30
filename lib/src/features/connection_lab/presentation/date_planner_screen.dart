@@ -7,20 +7,14 @@ import '../../../widgets/attra_buttons.dart';
 import '../domain/connection_samples.dart';
 import 'lab_widgets.dart';
 
-/// AI Date Planner: suggests 3 low-key first-date ideas plus a ready-to-send
-/// message to propose it. Highlights a clearly low-pressure option. Optional
-/// [onSendProposal] lets a chat screen wire it to a real message.
+/// Ideas de ejemplo. Ningún acceso desde aquí envía mensajes.
 class DatePlannerScreen extends StatelessWidget {
   const DatePlannerScreen({
     super.key,
     this.otherName,
-    this.onSendProposal,
   });
 
   final String? otherName;
-
-  /// If provided (e.g. from a chat), called with the proposal text.
-  final void Function(String message)? onSendProposal;
 
   @override
   Widget build(BuildContext context) {
@@ -31,18 +25,18 @@ class DatePlannerScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: context.colors.bg,
-      appBar: AppBar(title: const Text('AI Date Planner')),
+      appBar: AppBar(title: const Text('Ideas para quedar')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: <Widget>[
           const LabAiChip(
-              label: 'From match to date', icon: Icons.event_available_rounded),
+              label: 'Ideas de ejemplo', icon: Icons.event_available_rounded),
           const SizedBox(height: 12),
-          Text('Easy first-date ideas',
+          Text('Para una primera cita',
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('Low-key plans that make it easy to say yes.',
+          Text('Elige un plan que os apetezca a ambos.',
               style: TextStyle(color: context.colors.textSecondary)),
           const SizedBox(height: 14),
           ...ideas.map((DateIdea idea) => Padding(
@@ -81,7 +75,7 @@ class DatePlannerScreen extends StatelessWidget {
                                           .withValues(alpha: 0.18),
                                       borderRadius: BorderRadius.circular(999),
                                     ),
-                                    child: const Text('Low pressure',
+                                    child: const Text('Sin prisa',
                                         style: TextStyle(
                                             color: AppColors.success,
                                             fontSize: 10.5,
@@ -103,7 +97,7 @@ class DatePlannerScreen extends StatelessWidget {
                 ),
               )),
           const SizedBox(height: 8),
-          Text('A message to propose it',
+          Text('Ejemplo de mensaje',
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
@@ -116,25 +110,15 @@ class DatePlannerScreen extends StatelessWidget {
                     fontStyle: FontStyle.italic)),
           ),
           const SizedBox(height: 12),
-          if (onSendProposal != null)
-            AttraPrimaryButton(
-              label: 'Use this message',
-              icon: Icons.send_rounded,
-              onPressed: () {
-                onSendProposal!(message);
-                Navigator.of(context).maybePop();
-              },
-            )
-          else
-            AttraGhostButton(
-              label: 'Copy message',
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: message));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Copied to clipboard')),
-                );
-              },
-            ),
+          AttraGhostButton(
+            label: 'Copiar mensaje',
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: message));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Mensaje copiado')),
+              );
+            },
+          ),
         ],
       ),
     );

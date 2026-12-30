@@ -20,7 +20,27 @@ class AttraGradientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: context.colors.bg, child: child);
+    final base = context.colors.bg;
+    return ColoredBox(
+        color: base,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+              gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.alphaBlend(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0x206C64CE)
+                      : const Color(0x10ADA3FF),
+                  base),
+              base,
+              base
+            ],
+            stops: const [0, .48, 1],
+          )),
+          child: child,
+        ));
   }
 }
 
@@ -37,7 +57,7 @@ class AttraAppShellBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: contentColorOf(context), child: child);
+    return AttraGradientBackground(child: child);
   }
 }
 

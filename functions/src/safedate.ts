@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { FieldValue, DocumentData } from "firebase-admin/firestore";
+import { FieldValue, DocumentData, Timestamp } from "firebase-admin/firestore";
 import { REGION, db } from "./firebase";
 import { col, requireAuthUid, requireStringArg } from "./common";
 import { createNotification } from "./notifications";
@@ -249,20 +249,24 @@ export const respondCheckIn = onCall({ region: REGION }, async (request) => {
     throw new HttpsError("permission-denied", "No es tu plan.");
   }
   const ciRef = planRef.collection("checkIns").doc(checkInId);
-  const ciSnap = await ciRef.get();
-  if (!ciSnap.exists) {
-    throw new HttpsError("not-found", "El check-in no existe.");
-  }
-  await ciRef.update({
-    status: response,
-    respondedAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
+  await db.runTransaction(async tx => {
+    const ci = (await tx.get(ciRef)).data();
+    if (!ci) throw new HttpsError("not-found", "El control no existe.");
+    if (!["pending", "missed"].includes(ci.status)) return;
+    if (ci.status === "pending" && (ci.dueAt?.toMillis?.() ?? 0) > Date.now()) {
+      throw new HttpsError("failed-precondition", "El control aún no está disponible.");
+    }
+    const later = response === "remind_later";
+    tx.update(ciRef, {
+      status: later ? "pending" : response,
+      ...(later ? {
+        dueAt: Timestamp.fromMillis(Date.now() + 600000),
+        reminderCount: 0, lastReminderAt: null, missedAt: null,
+      } : {}),
+      respondedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   });
-
-  // "remind_later" reabre el check-in en la próxima ronda del barrido.
-  if (response === "remind_later") {
-    await ciRef.update({ status: "pending" });
-  }
   return { ok: true };
 });
 
@@ -590,18 +594,12 @@ export const updateLiveLocation = onCall({ region: REGION }, async (request) => 
 /// stopLiveLocation: detiene y BORRA la ubicación temporal (sin historial).
 export const stopLiveLocation = onCall({ region: REGION }, async (request) => {
   const uid = requireAuthUid(request.auth);
-  await requireSafeDateEnabled();
   const planId = requireStringArg(request.data?.planId, "planId");
   const { ref } = await requireOwnedPlan(planId, uid);
-  await db
-    .collection("safeDateLiveLocations")
-    .doc(planId)
-    .delete()
-    .catch(() => undefined);
-  await ref.update({
-    liveLocationEnabled: false,
-    updatedAt: FieldValue.serverTimestamp(),
-  });
+  const batch = db.batch();
+  batch.delete(db.collection("safeDateLiveLocations").doc(planId));
+  batch.update(ref, { liveLocationEnabled: false, updatedAt: FieldValue.serverTimestamp() });
+  await batch.commit();
   return { ok: true };
 });
 
@@ -646,7 +644,7 @@ export const sendSafeDateAlert = onCall({ region: REGION }, async (request) => {
       updatedAt: FieldValue.serverTimestamp(),
     });
   }
-  return { ok: true, alertId: alertRef.id };
+  return { ok: true, alertId: alertRef.id, outboundDelivered: false };
 });
 
 // --- Fase 5: revisión post-cita (privada) + reporte/bloqueo ---
@@ -873,8 +871,6 @@ export const analyzeConversationRisk = onCall(
 export const safeDateLiveLocationSweep = onSchedule(
   { schedule: "every 15 minutes", region: REGION },
   async () => {
-    const cfgSnap = await db.collection("config").doc("featureFlags").get();
-    if (cfgSnap.data()?.feature_safedate_enabled !== true) return;
     const expired = await db
       .collection("safeDateLiveLocations")
       .where("expiresAt", "<=", new Date())

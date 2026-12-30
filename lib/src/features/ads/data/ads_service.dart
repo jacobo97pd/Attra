@@ -16,6 +16,7 @@ class AdsService {
   bool _initialized = false;
   bool get supported =>
       !kIsWeb &&
+      nativeAdUnitId.isNotEmpty &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -25,8 +26,10 @@ class AdsService {
   static const String _testNativeIos = 'ca-app-pub-3940256099942544/3986624511';
 
   // --- IDs REALES (rellénalos con los de tu cuenta AdMob al publicar) ---
-  static const String _prodNativeAndroid = '';
-  static const String _prodNativeIos = '';
+  static const String _prodNativeAndroid =
+      String.fromEnvironment('ADMOB_NATIVE_ANDROID');
+  static const String _prodNativeIos =
+      String.fromEnvironment('ADMOB_NATIVE_IOS');
 
   Future<void> init() async {
     if (_initialized || !supported) return;
@@ -38,13 +41,15 @@ class AdsService {
     }
   }
 
-  /// Ad unit id del anuncio nativo. Test en debug; real en release (si está
-  /// definido, si no cae al test para no romper).
+  /// Ad unit id del anuncio nativo. Test en debug. Sin ID real se desactiva en release.
   String get nativeAdUnitId {
     final bool android = !kIsWeb && Platform.isAndroid;
     if (kReleaseMode) {
       final String prod = android ? _prodNativeAndroid : _prodNativeIos;
-      if (prod.isNotEmpty) return prod;
+      return RegExp(r'^ca-app-pub-[0-9]{16}/[0-9]{10}$').hasMatch(prod) &&
+              !prod.startsWith('ca-app-pub-3940256099942544/')
+          ? prod
+          : '';
     }
     return android ? _testNativeAndroid : _testNativeIos;
   }

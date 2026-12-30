@@ -581,7 +581,6 @@ export function buildDiscoveryDoc(
     out.travelUntil = Timestamp.fromMillis(untilMs);
   }
 
-  const filterTraits: DocumentData = {};
   for (const trait of PUBLIC_TRAITS) {
     const value = asMap(data[trait.group])[trait.field];
     if (!isUsableTraitValue(value)) continue;
@@ -589,16 +588,6 @@ export function buildDiscoveryDoc(
     if (visibility.visibleInProfile) {
       out[trait.field] = cleanTraitValue(value);
     }
-    if (
-      trait.sensitive === true &&
-      visibility.useForFilters &&
-      typeof value === "string"
-    ) {
-      filterTraits[trait.field] = value.trim();
-    }
-  }
-  if (Object.keys(filterTraits).length > 0) {
-    out.filterTraits = filterTraits;
   }
 
   const prompts = publicProfilePrompts(data);
@@ -615,7 +604,10 @@ export function buildDiscoveryDoc(
   }
 
   const verification = asMap(data.verification);
-  if (asString(verification.liveSelfiePublicPhotoUrl).length > 0) {
+  // identityReview es un campo superior que no puede escribir el cliente.
+  const review = asMap(data.identityReview);
+  if (review.status === "approved" && asString(review.photoUrl).length > 0 &&
+      review.photoUrl === verification.liveSelfiePublicPhotoUrl) {
     out.verified = true;
   }
 
@@ -637,7 +629,9 @@ export function buildDiscoveryDoc(
   const longitude = traveling
     ? center?.lng ?? null
     : asDouble(location.longitude);
-  if (latitude !== null && longitude !== null) {
+  if (settings["location.useForMatching"] !== false &&
+      settings["privacy.showDistance"] !== false && showCity &&
+      latitude !== null && longitude !== null) {
     const approximate =
       asString(settings["location.precision"]).toLowerCase() === "approximate";
     const digits = approximate ? 1 : 2;
@@ -1133,3 +1127,59 @@ export const backfillDiscovery = onCall(
     return result;
   }
 );
+
+// El cliente recibe coincidencias para sus criterios, nunca valores privados.
+const detailKeys = new Set(["eyes", "hair", "bodyType", "tattoos", "glasses",
+  "children", "familyPlans", "diet", "zodiac", "ethnicity", "religion"]);
+
+// null excluye. Un dato sin consentimiento no suma ni se toma como coincidencia.
+export function preferenceRank(person: DocumentData, want: DocumentData, required: Set<string>): number | null {
+  let rank = 0;
+  for (const trait of PUBLIC_TRAITS) {
+    if (!detailKeys.has(trait.key) || !want[trait.key]) continue;
+    const value = asMap(person[trait.group])[trait.field];
+    const hit = effectiveVisibility(person, trait).useForFilters &&
+        isUsableTraitValue(value) && value === want[trait.key];
+    if (required.has(trait.key)) {
+      if (!hit) return null;
+    } else if (hit) {
+      rank++;
+    }
+  }
+  return rank;
+}
+
+export const filterCandidates = onCall({ region: REGION }, async request => {
+  const uid = requireAuthUid(request.auth);
+  const ids = request.data?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 100 ||
+      ids.some(id => typeof id !== "string" || !id || id.includes("/") || id.length > 128)) {
+    throw new HttpsError("invalid-argument", "Lote no válido.");
+  }
+  if (!isPaidActive((await col.entitlements.doc(uid).get()).data())) {
+    throw new HttpsError("permission-denied", "El filtro requiere Plus.");
+  }
+  const prefs = asMap(request.data?.preferences);
+  const keys = Object.keys(prefs);
+  if (!keys.length || keys.some(k => !detailKeys.has(k) ||
+      typeof prefs[k] !== "string" || !prefs[k] || prefs[k].length > 64)) {
+    throw new HttpsError("invalid-argument", "Preferencias no válidas.");
+  }
+  const required = new Set<string>(Array.isArray(request.data?.required)
+    ? request.data.required.filter((k: unknown) => typeof k === "string" && keys.includes(k)) : keys);
+  const unique = Array.from(new Set<string>(ids));
+  const listed = await db.getAll(...unique.map(id => discovery.doc(id)));
+  const visible = listed.filter(x => x.exists && x.id !== uid);
+  if (!visible.length) return {ids: [], ranks: []};
+  const people = await db.getAll(...visible.map(x => col.users.doc(x.id)));
+  const result: {ids: string[]; ranks: number[]} = {ids: [], ranks: []};
+  for (const person of people) {
+    const data = person.data();
+    if (!data || data.isDeleted || data.isBanned || data.isBot) continue;
+    const rank = preferenceRank(data, prefs, required);
+    if (rank == null) continue;
+    result.ids.push(person.id);
+    result.ranks.push(rank);
+  }
+  return result;
+});

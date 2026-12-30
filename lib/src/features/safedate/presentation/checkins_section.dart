@@ -214,6 +214,37 @@ class _CheckInRow extends StatefulWidget {
 class _CheckInRowState extends State<_CheckInRow> {
   bool _busy = false;
 
+  Timer? _wake;
+  void _schedule() {
+    _wake?.cancel();
+    final delay = widget.checkIn.scheduledAt.difference(DateTime.now());
+    if (!delay.isNegative) {
+      _wake = Timer(delay + const Duration(seconds: 1), () {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(_CheckInRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.checkIn.scheduledAt != oldWidget.checkIn.scheduledAt) {
+      _schedule();
+    }
+  }
+
+  @override
+  void dispose() {
+    _wake?.cancel();
+    super.dispose();
+  }
+
   Future<void> _respond(String response) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -264,7 +295,10 @@ class _CheckInRowState extends State<_CheckInRow> {
             ],
           ),
           const SizedBox(height: 6),
-          if (_busy)
+          if (widget.checkIn.scheduledAt.isAfter(DateTime.now()))
+            Text(
+                'Disponible a las ${TimeOfDay.fromDateTime(widget.checkIn.scheduledAt).format(context)}')
+          else if (_busy)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
               child: SizedBox(height: 18, width: 18, child: AttraSpinner()),

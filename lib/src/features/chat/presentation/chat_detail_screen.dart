@@ -1,7 +1,7 @@
+import '../../../widgets/attra_violet.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -18,10 +18,8 @@ import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_motion.dart';
 
 import '../../chat_game/domain/chat_game.dart';
-import '../../connection_lab/presentation/ai_compatibility_screen.dart';
 import '../../connection_lab/presentation/anti_ghosting_coach_screen.dart';
 import '../../connection_lab/presentation/conversation_games_screen.dart';
-import '../../connection_lab/presentation/date_planner_screen.dart';
 import '../../connection_lab/presentation/demo_challenge_screen.dart';
 import '../../date_plans/data/date_plan_service.dart';
 import '../../date_plans/presentation/date_plan_proposal_sheet.dart';
@@ -67,7 +65,13 @@ import '../../../widgets/attra_alive.dart';
 /// (incluida la card de contexto si el match nacio de un comentario a foto),
 /// input de texto y menu (ver perfil/silenciar/unmatch/bloquear/reportar).
 class ChatDetailScreen extends StatefulWidget {
+  // El laboratorio de ejemplos se activa solo en compilaciones de prueba.
+  static const bool showExamples = bool.fromEnvironment('ATTRA_CHAT_LAB');
+  final bool voiceHint;
+  final String? initialDraft;
   const ChatDetailScreen({
+    this.voiceHint = false,
+    this.initialDraft,
     super.key,
     required this.chatId,
     required this.currentUid,
@@ -189,6 +193,58 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final ImagePicker _picker = ImagePicker();
   final AudioRecorder _recorder = AudioRecorder();
   final VoiceNotePlayerController _voicePlayer = VoiceNotePlayerController();
+  int _historyLimit = 100;
+  final _mediaUrls = <String, (DateTime, Future<String>)>{};
+  Future<String> _mediaUrl(String id) {
+    final cached = _mediaUrls[id];
+    final now = DateTime.now();
+    if (cached != null && now.isBefore(cached.$1)) return cached.$2;
+    final url = widget.chatService.attachment(widget.chatId, id);
+    _mediaUrls[id] = (now.add(const Duration(minutes: 4)), url);
+    return url;
+  }
+
+  late Stream<List<ChatMessage>> _messageStream =
+      widget.chatService.observeMessages(widget.chatId);
+
+  Widget _privateMedia(ChatMessage m, bool mine) {
+    final data = m.media!;
+    return FutureBuilder<String>(
+      future: _mediaUrl(m.id),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return TextButton.icon(
+              onPressed: () => setState(() {
+                    _mediaUrls.remove(m.id);
+                  }),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Volver a cargar adjunto'));
+        }
+        if (!snap.hasData) {
+          return const SizedBox(
+              height: 52, child: Center(child: AttraWaiting()));
+        }
+        final resolved = MediaInfo(
+            storagePath: data.storagePath,
+            downloadUrl: snap.data!,
+            mimeType: data.mimeType,
+            durationMs: data.durationMs,
+            sizeBytes: data.sizeBytes,
+            width: data.width,
+            height: data.height,
+            fileName: data.fileName);
+        if (m.type.isVoiceNote) {
+          return VoiceNoteBubble(
+              media: resolved, mine: mine, controller: _voicePlayer);
+        }
+        return _ImageBubble(
+            media: resolved,
+            mine: mine,
+            heroTag: 'chat-photo-${widget.chatId}-${m.id}');
+      },
+    );
+  }
+
   int _messagesAttempt = 0;
 
   bool _uploadingMedia = false;
@@ -318,9 +374,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         .listen(_onTrackedSession);
   }
 
+  final Set<String> _seenActive = {};
+  final Set<String> _seenComplete = {};
+
   void _onTrackedSession(ChatGameSession? session) {
     if (!mounted) return;
     final bool active = session != null && session.status.isActive;
+    if (session != null) {
+      if (active && _seenActive.add(session.id)) {
+        widget.metrics?.log(FeedMetricsService.gameStarted,
+            uid: widget.currentUid, targetUid: widget.other.uid);
+      }
+      if (session.status.isCompleted &&
+          _seenActive.contains(session.id) &&
+          _seenComplete.add(session.id)) {
+        widget.metrics?.log(FeedMetricsService.gameCompleted,
+            uid: widget.currentUid, targetUid: widget.other.uid);
+      }
+    }
     _onGameActive(active ? session.id : null, active ? session.endsAt : null);
     if (active) {
       _gameTicker ??=
@@ -377,12 +448,34 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   void initState() {
     super.initState();
+    final draft = widget.initialDraft?.trim() ?? '';
+    if (draft.isNotEmpty && _input.text.isEmpty) {
+      _input.value = TextEditingValue(
+          text: draft,
+          selection: TextSelection.collapsed(offset: draft.length));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _inputFocus.requestFocus();
+      });
+    }
+    if (widget.voiceHint) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _snack(
+              'Pulsa el micrófono para grabar. Podrás cancelar antes de enviar.');
+        }
+      });
+    }
     // Marca leidos al abrir (best-effort).
     widget.chatService.markAsRead(widget.chatId).catchError((_) {});
   }
 
   void _retryMessages() {
-    setState(() => _messagesAttempt++);
+    setState(() {
+      _messagesAttempt++;
+      _messageStream = _historyLimit == 100
+          ? widget.chatService.observeMessages(widget.chatId)
+          : widget.chatService.history(widget.chatId, _historyLimit);
+    });
   }
 
   @override
@@ -929,6 +1022,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         uid: me, targetUid: widget.other.uid);
     if (_realMessageCount == 0 && !_conversationLogged) {
       _conversationLogged = true;
+      widget.metrics?.log(FeedMetricsService.firstMessageSent,
+          uid: me, targetUid: widget.other.uid);
       widget.metrics?.log(FeedMetricsService.conversationStarted,
           uid: me, targetUid: widget.other.uid);
     }
@@ -1090,6 +1185,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         messageId: messageId,
         response: response,
       );
+      if (response == 'accepted') {
+        widget.metrics?.log(FeedMetricsService.dateAccepted,
+            uid: widget.currentUid, targetUid: widget.other.uid);
+      }
     } on ChatServiceException catch (e) {
       _snack(e.message);
     } catch (_) {
@@ -1258,12 +1357,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         break;
       case 'coach':
         _openCoach();
-        break;
-      case 'compatibility':
-        _openCompatibility();
-        break;
-      case 'planner':
-        _openDatePlanner();
         break;
       case 'close':
         await _closeGracefully();
@@ -1540,26 +1633,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     ));
   }
 
-  void _openCompatibility() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) =>
-          AiCompatibilityScreen(otherName: widget.other.displayName),
-    ));
-  }
-
-  void _openDatePlanner() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => DatePlannerScreen(
-        otherName: widget.other.displayName,
-        onSendProposal: (String message) {
-          widget.chatService
-              .sendMessage(chatId: widget.chatId, text: message)
-              .catchError((_) => '');
-        },
-      ),
-    ));
-  }
-
   Future<void> _closeGracefully() async {
     final ClosureChoice? choice = await CloseConversationSheet.show(
       context,
@@ -1637,14 +1710,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   radius: 18,
                   backgroundColor: context.colors.surfaceHigh,
                   foregroundColor: context.colors.textPrimary,
-                  backgroundImage: widget.other.photoUrl.isNotEmpty
-                      ? CachedNetworkImageProvider(widget.other.photoUrl)
-                      : null,
                   child: widget.other.photoUrl.isEmpty
                       ? Text(widget.other.displayName.isNotEmpty
                           ? widget.other.displayName[0].toUpperCase()
                           : '?')
-                      : null,
+                      : ClipOval(
+                          child: AttraImage(
+                              url: widget.other.photoUrl,
+                              width: 36,
+                              height: 36,
+                              alignment: const Alignment(0, -.55),
+                              fallbackInitial: widget.other.displayName)),
                 ),
               ),
               const SizedBox(width: 4),
@@ -1653,6 +1729,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium),
               ),
+              if (widget.other.verified)
+                const Icon(Icons.verified,
+                    color: violet,
+                    size: 20,
+                    semanticLabel: 'Perfil verificado'),
               if (_canOpenProfile) const Icon(Icons.chevron_right, size: 20),
             ],
           ),
@@ -1663,15 +1744,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
               const PopupMenuItem<String>(
                   value: 'unread', child: Text('Marcar como no leído')),
-              if (kAppStoreValidationExperience) ...<PopupMenuEntry<String>>[
+              if (ChatDetailScreen.showExamples &&
+                  kAppStoreValidationExperience) ...<PopupMenuEntry<String>>[
                 const PopupMenuItem<String>(
                     value: 'coach', child: Text('Coach anti-ghosting')),
-                const PopupMenuItem<String>(
-                    value: 'compatibility',
-                    child: Text('Compatibilidad con IA')),
-                const PopupMenuItem<String>(
-                    value: 'planner',
-                    child: Text('Planificador de citas con IA')),
                 const PopupMenuDivider(),
               ],
               if (widget.safeDatePlanEnabled && widget.safeDateService != null)
@@ -1714,7 +1790,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         children: <Widget>[
                           // Reto de IA arriba de la conversación. El chat normal sigue
                           // entero debajo.
-                          if (kAppStoreValidationExperience && canSend)
+                          if (ChatDetailScreen.showExamples &&
+                              kAppStoreValidationExperience &&
+                              canSend)
                             _ChatGuidedActions(
                               onStartChallenge: _openAiDemoChallenge,
                               onSuggestOpener: _suggestReplies,
@@ -1783,6 +1861,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       chatId: widget.chatId,
                       currentUid: widget.currentUid,
                       service: widget.datePlanService!,
+                      onConfirmed: () => widget.metrics?.log(
+                          FeedMetricsService.dateAccepted,
+                          uid: widget.currentUid,
+                          targetUid: widget.other.uid),
                     ),
                   if (_uploadingMedia)
                     AttraInlineLoader(label: _uploadingLabel),
@@ -1804,6 +1886,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         onDismiss: () =>
                             setState(() => _suggestions = const <String>[]),
                       ),
+                    if (canSend &&
+                        bodyConstraints.maxHeight >= 520 &&
+                        MediaQuery.viewInsetsOf(context).bottom == 0)
+                      Center(
+                          child: OutlinedButton.icon(
+                        onPressed: () => _proposePlanFlow(canSend),
+                        style: OutlinedButton.styleFrom(
+                            foregroundColor: context.colors.accent,
+                            side: BorderSide(color: context.colors.accent),
+                            shape: const StadiumBorder()),
+                        icon:
+                            const Icon(Icons.calendar_today_outlined, size: 18),
+                        label: const Text('Proponer una cita'),
+                      )),
                     _Composer(
                       maxLines: bodyConstraints.maxHeight < 500 ? 2 : 4,
                       controller: _input,
@@ -1830,7 +1926,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Widget _messageList({String? persistedStatus}) {
     return StreamBuilder<List<ChatMessage>>(
       key: ValueKey<int>(_messagesAttempt),
-      stream: widget.chatService.observeMessages(widget.chatId),
+      stream: _messageStream,
       builder:
           (BuildContext context, AsyncSnapshot<List<ChatMessage>> snapshot) {
         if (snapshot.hasError) {
@@ -1857,7 +1953,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ),
           );
         }
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Center(child: AttraWaiting());
         }
         final List<ChatMessage> messages = snapshot.data ?? <ChatMessage>[];
@@ -1941,7 +2038,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             horizontal: AppSpacing.pageInset(context),
             vertical: AppSpacing.lg,
           ),
-          itemCount: messages.length + pending.length,
+          itemCount: messages.length +
+              pending.length +
+              (messages.length >= _historyLimit ? 1 : 0),
           itemBuilder: (BuildContext context, int index) {
             // Bloque optimista al fondo (índices 0..pending.length-1).
             if (index < pending.length) {
@@ -1955,6 +2054,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               );
             }
             final int mIndex = index - pending.length;
+            if (mIndex == messages.length) {
+              return TextButton(
+                  onPressed: () => setState(() {
+                        _historyLimit += 100;
+                        _messageStream = widget.chatService
+                            .history(widget.chatId, _historyLimit);
+                      }),
+                  child: const Text('Cargar mensajes anteriores'));
+            }
             final ChatMessage m = messages[messages.length - 1 - mIndex];
             final bool mine = m.senderId == widget.currentUid;
             if (m.type == MessageType.system) {
@@ -1970,15 +2078,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 onOpen: () => _openBombImage(m),
               );
             }
-            if (m.type.isImage && m.media != null) {
-              return _ImageBubble(
-                  media: m.media!,
-                  mine: mine,
-                  heroTag: 'chat-photo-${widget.chatId}-${m.id}');
-            }
-            if (m.type.isVoiceNote && m.media != null) {
-              return VoiceNoteBubble(
-                  media: m.media!, mine: mine, controller: _voicePlayer);
+            if ((m.type.isImage || m.type.isVoiceNote) && m.media != null) {
+              return _privateMedia(m, mine);
             }
             if (m.type.isDateProposal && m.dateProposal != null) {
               return _DateProposalBubble(
@@ -2419,12 +2520,12 @@ class _TextBubble extends StatelessWidget {
               horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.86),
           decoration: BoxDecoration(
-            color: mine ? context.colors.surfaceHigh : context.colors.surface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            color: mine ? violet : context.colors.surfaceHigh,
+            borderRadius: BorderRadius.circular(25),
           ),
           child: Text(text,
               style: theme.textTheme.bodyLarge
-                  ?.copyWith(color: context.colors.textPrimary)),
+                  ?.copyWith(color: mine ? night : context.colors.textPrimary)),
         );
 
         // Estado del optimista (reloj = enviando, error = fallido + reintentar).

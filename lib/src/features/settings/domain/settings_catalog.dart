@@ -301,7 +301,8 @@ class SettingsCatalog {
         sectionKey: secNotifications,
         type: SettingType.boolean,
         label: 'Horas de silencio',
-        description: 'No enviar notificaciones push por la noche.',
+        description:
+            'Silenciar de 22 a 8 h (hora peninsular), salvo controles de seguridad.',
         defaultValue: false,
         auditLevel: AuditLevel.low,
       ),

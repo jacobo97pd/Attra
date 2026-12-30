@@ -1,15 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
-import '../../../theme/attra_colors.dart';
 import '../domain/connection_samples.dart';
-import 'lab_widgets.dart';
-import '../../../widgets/attra_attraction.dart';
-import '../../../widgets/attra_mercury.dart';
 
-/// AI Compatibility Insights: shows a headline score AND the human reasons
-/// behind it (never just a percentage). Uses real interests/intent when
-/// available, otherwise a safe placeholder derived from what we know.
+/// Solo compara información compartida por ambas personas.
 class AiCompatibilityScreen extends StatelessWidget {
   const AiCompatibilityScreen({
     super.key,
@@ -28,7 +21,6 @@ class AiCompatibilityScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final CompatibilityResult r = ConnectionSamples.compatibility(
       myInterests: myInterests,
       theirInterests: theirInterests,
@@ -38,68 +30,18 @@ class AiCompatibilityScreen extends StatelessWidget {
     final String who = (otherName ?? '').trim();
 
     return Scaffold(
-      backgroundColor: context.colors.bg,
-      appBar: AppBar(title: const Text('AI Compatibility')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: <Widget>[
-          const LabAiChip(label: 'AI compatibility'),
-          const SizedBox(height: 16),
-          // Cuanto más alta, más juntas están las dos gotas.
-          Center(
-            child: AttraAttraction(
-              scene: AttractionScene.approach,
-              progress: r.score / 100,
-              formsOnEntry: true,
-              height: 128,
-              tone: MercuryTone.onSurface(context),
-            ),
-          ),
-          Text('${r.score}%',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.w600)),
-          Text('compatible',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.colors.textMuted)),
-          const SizedBox(height: 20),
-          Text(
-            who.isEmpty
-                ? 'Why you might click'
-                : 'Why you and $who might click',
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 12),
-          ...r.reasons.map((String reason) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: LabCard(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: <Widget>[
-                      const Icon(Icons.check_circle_rounded,
-                          size: 20, color: AppColors.success),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(reason,
-                            style: TextStyle(
-                                color: context.colors.textPrimary,
-                                height: 1.3)),
-                      ),
-                    ],
-                  ),
-                ),
-              )),
-          const SizedBox(height: 8),
-          Text(
-            'Compatibility is a starting point, not a verdict. The best signal '
-            'is how a real conversation feels.',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: context.colors.textMuted),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('En común')),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        if (who.isNotEmpty)
+          Text('Tú y $who', style: Theme.of(context).textTheme.headlineSmall),
+        if (r.reasons.isEmpty)
+          const Text(
+              'Aún no hay coincidencias que mostrar. Puedes empezar por una pregunta sobre el perfil.'),
+        for (final reason in r.reasons)
+          ListTile(
+              leading: const Icon(Icons.interests_outlined),
+              title: Text(reason)),
+      ]),
     );
   }
 }

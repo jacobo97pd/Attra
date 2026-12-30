@@ -425,6 +425,30 @@ class UserRepository {
   ///
   /// Cada documento se lee por separado: uno mal formado se salta y no se
   /// lleva por delante la carga entera.
+  final Map<String, QueryDocumentSnapshot<Map<String, dynamic>>> _cursors = {};
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _nextDiscovery(
+    String key,
+    Query<Map<String, dynamic>> query,
+    int count,
+  ) async {
+    final cursor = _cursors[key];
+    final ordered = query.orderBy(FieldPath.documentId);
+    var page =
+        await (cursor == null ? ordered : ordered.startAfterDocument(cursor))
+            .limit(count)
+            .get();
+    if (page.docs.isEmpty && cursor != null) {
+      page = await ordered.limit(count).get();
+    }
+    if (page.docs.length == count) {
+      _cursors[key] = page.docs.last;
+    } else {
+      _cursors.remove(key);
+    }
+    return page;
+  }
+
   Future<List<SeedProfile>> fetchDiscoveryProfiles({
     required String excludeUid,
     Iterable<String> countryIso2s = const <String>[],
@@ -437,11 +461,11 @@ class UserRepository {
     final List<Future<QuerySnapshot<Map<String, dynamic>>>> queries =
         <Future<QuerySnapshot<Map<String, dynamic>>>>[
       for (final String code in codes)
-        _discoveryCollection
-            .where('countryIso2', isEqualTo: code)
-            .limit(discoveryCountryLimit)
-            .get(),
-      _discoveryCollection.limit(limit).get(),
+        _nextDiscovery(
+            '$excludeUid/$code',
+            _discoveryCollection.where('countryIso2', isEqualTo: code),
+            discoveryCountryLimit),
+      _nextDiscovery('$excludeUid/*', _discoveryCollection, limit),
     ];
     // Una consulta que falla (índice aún no creado, red) no puede vaciar las
     // demás: se recogen las que vuelvan.
@@ -1068,12 +1092,7 @@ class UserRepository {
       return;
     }
 
-    try {
-      await _storage.ref().child(storagePath).delete();
-    } catch (_) {
-      // If the file doesn't exist, continue cleaning Firestore state.
-    }
-
+    // La baja lógica activa una limpieza de Storage con reintentos.
     await userDoc.set(
       _withRequiredUserFields(
         uid,
@@ -1158,17 +1177,7 @@ class UserRepository {
   }) async {
     final DocumentReference<Map<String, dynamic>> userDoc =
         _usersCollection.doc(uid);
-    final DocumentSnapshot<Map<String, dynamic>> snap = await userDoc.get();
-    final Map<String, dynamic> profile = _asStringMap(snap.data()?['profile']);
-
-    // Borra el archivo anterior si lo hay (no dejar huérfanos en Storage).
-    final IntroAudio? prev = IntroAudio.fromMap(profile['introAudio']);
-    if (prev != null && prev.storagePath.isNotEmpty) {
-      try {
-        await _storage.ref().child(prev.storagePath).delete();
-      } catch (_) {/* si no existe, seguimos */}
-    }
-
+    // retireProfileMedia retira la versión anterior tras confirmar el cambio.
     final String ext = extension.replaceAll('.', '').trim();
     final String fileName =
         'audio_${DateTime.now().millisecondsSinceEpoch}.${ext.isEmpty ? 'm4a' : ext}';
@@ -1194,7 +1203,7 @@ class UserRepository {
 
     await userDoc.set(
       _withRequiredUserFields(uid, <String, dynamic>{
-        'profile': <String, dynamic>{...profile, 'introAudio': audio.toMap()},
+        'profile': <String, dynamic>{'introAudio': audio.toMap()},
         'updatedAt': FieldValue.serverTimestamp(),
       }),
       SetOptions(merge: true),
@@ -1207,18 +1216,10 @@ class UserRepository {
   Future<void> deleteIntroAudio({required String uid}) async {
     final DocumentReference<Map<String, dynamic>> userDoc =
         _usersCollection.doc(uid);
-    final DocumentSnapshot<Map<String, dynamic>> snap = await userDoc.get();
-    final Map<String, dynamic> profile = _asStringMap(snap.data()?['profile']);
-    final IntroAudio? prev = IntroAudio.fromMap(profile['introAudio']);
-    if (prev != null && prev.storagePath.isNotEmpty) {
-      try {
-        await _storage.ref().child(prev.storagePath).delete();
-      } catch (_) {/* si no existe, seguimos */}
-    }
+    // retireProfileMedia retira la versión anterior tras confirmar el cambio.
     await userDoc.set(
       _withRequiredUserFields(uid, <String, dynamic>{
         'profile': <String, dynamic>{
-          ...profile,
           'introAudio': FieldValue.delete(),
         },
         'updatedAt': FieldValue.serverTimestamp(),
@@ -1239,16 +1240,7 @@ class UserRepository {
   }) async {
     final DocumentReference<Map<String, dynamic>> userDoc =
         _usersCollection.doc(uid);
-    final DocumentSnapshot<Map<String, dynamic>> snap = await userDoc.get();
-    final Map<String, dynamic> profile = _asStringMap(snap.data()?['profile']);
-
-    final IntroVideo? prev = IntroVideo.fromMap(profile['introVideo']);
-    if (prev != null && prev.storagePath.isNotEmpty) {
-      try {
-        await _storage.ref().child(prev.storagePath).delete();
-      } catch (_) {/* si no existe, seguimos */}
-    }
-
+    // retireProfileMedia retira la versión anterior tras confirmar el cambio.
     final String ext = extension.replaceAll('.', '').trim();
     final String fileName =
         'video_${DateTime.now().millisecondsSinceEpoch}.${ext.isEmpty ? 'mp4' : ext}';
@@ -1274,7 +1266,7 @@ class UserRepository {
 
     await userDoc.set(
       _withRequiredUserFields(uid, <String, dynamic>{
-        'profile': <String, dynamic>{...profile, 'introVideo': video.toMap()},
+        'profile': <String, dynamic>{'introVideo': video.toMap()},
         'updatedAt': FieldValue.serverTimestamp(),
       }),
       SetOptions(merge: true),
@@ -1287,18 +1279,10 @@ class UserRepository {
   Future<void> deleteIntroVideo({required String uid}) async {
     final DocumentReference<Map<String, dynamic>> userDoc =
         _usersCollection.doc(uid);
-    final DocumentSnapshot<Map<String, dynamic>> snap = await userDoc.get();
-    final Map<String, dynamic> profile = _asStringMap(snap.data()?['profile']);
-    final IntroVideo? prev = IntroVideo.fromMap(profile['introVideo']);
-    if (prev != null && prev.storagePath.isNotEmpty) {
-      try {
-        await _storage.ref().child(prev.storagePath).delete();
-      } catch (_) {/* si no existe, seguimos */}
-    }
+    // retireProfileMedia retira la versión anterior tras confirmar el cambio.
     await userDoc.set(
       _withRequiredUserFields(uid, <String, dynamic>{
         'profile': <String, dynamic>{
-          ...profile,
           'introVideo': FieldValue.delete(),
         },
         'updatedAt': FieldValue.serverTimestamp(),

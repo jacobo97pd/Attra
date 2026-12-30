@@ -268,15 +268,43 @@ class _EditTraitsScreenState extends State<EditTraitsScreen> {
       return const Scaffold(body: Center(child: AttraWaiting()));
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Completar perfil')),
-      body: ListView(
-        children: <Widget>[
-          _interestedInTile(),
-          const Divider(height: 1),
-          for (final ProfileSection section in ProfileTraitsCatalog.sections)
-            _sectionTile(section),
-        ],
+      appBar: AppBar(
+        title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Completar perfil',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 24,
+                    letterSpacing: -.5))),
       ),
+      body: Center(
+          child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+              14, 14, 14, 28 + MediaQuery.paddingOf(context).bottom),
+          children: <Widget>[
+            Material(
+              borderRadius: BorderRadius.circular(22),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: .10),
+              clipBehavior: Clip.antiAlias,
+              child: _interestedInTile(),
+            ),
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 14),
+              child: Text(
+                  'Elige qué contar y quién puede verlo. Puedes volver a cambiarlo cuando quieras.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      height: 1.4)),
+            ),
+            for (final ProfileSection section in ProfileTraitsCatalog.sections)
+              _sectionTile(section),
+          ],
+        ),
+      )),
     );
   }
 
@@ -338,13 +366,38 @@ class _EditTraitsScreenState extends State<EditTraitsScreen> {
   }
 
   Widget _sectionTile(ProfileSection section) {
-    return ExpansionTile(
-      title: Text(section.title),
-      childrenPadding: const EdgeInsets.only(bottom: 8),
-      children: <Widget>[
-        for (final ProfileTraitDefinition def in section.definitions)
-          _traitTile(def),
-      ],
+    final scheme = Theme.of(context).colorScheme;
+    final icon = switch (section.key) {
+      'identity' => Icons.person_outline_rounded,
+      'vitals' => Icons.badge_outlined,
+      'appearance' => Icons.face_outlined,
+      'relationship' => Icons.favorite_outline_rounded,
+      'lifestyle' => Icons.local_cafe_outlined,
+      'work' => Icons.work_outline_rounded,
+      'interests' => Icons.auto_awesome_outlined,
+      'origin' => Icons.public_rounded,
+      _ => Icons.tune_rounded,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          key: PageStorageKey(section.key),
+          shape: const RoundedRectangleBorder(),
+          collapsedShape: const RoundedRectangleBorder(),
+          leading: Icon(icon, color: scheme.primary),
+          title: Text(section.title,
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          children: <Widget>[
+            for (final ProfileTraitDefinition def in section.definitions)
+              _traitTile(def),
+          ],
+        ),
+      ),
     );
   }
 

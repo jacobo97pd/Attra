@@ -13,11 +13,12 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/legal_links_row.dart';
-import 'login_video_background.dart';
+import '../../../widgets/attra_violet.dart';
+import '../../../widgets/portrait_asset.dart';
 import '../../../widgets/attra_alive.dart';
 
-const Color _loginPaper = AppColors.surface;
-const Color _loginSurface = AppColors.surfaceHigh;
+const Color _loginPaper = night;
+const Color _loginSurface = Color(0xFF242331);
 const Color _loginInk = AppColors.textPrimary;
 const Color _loginMuted = AppColors.textSecondary;
 const Color _loginLine = AppColors.surfaceLine;
@@ -273,7 +274,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Scaffold(
         backgroundColor: AppColors.black,
         resizeToAvoidBottomInset: true,
-        body: LoginVideoBackground(
+        body: _WelcomePhoto(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) =>
                 SingleChildScrollView(
@@ -283,13 +284,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    SizedBox(height: safe.top),
-                    // La pieza se queda; lo que cambia es la hoja.
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: _buildScene(box.maxHeight),
+                      padding: EdgeInsets.fromLTRB(20, safe.top + 6, 20, 12),
+                      child: _buildScene(),
                     ),
                     _LoginSheet(
+                      form: _stage != _LoginStage.methods,
                       wide: box.maxWidth > 520,
                       child: AnimatedSwitcher(
                         layoutBuilder: AttraMotion.switcherLayout,
@@ -326,8 +326,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// La marca, el número y el código son el mismo metal en tres momentos.
-  Widget _buildScene(double available) {
+  Widget _buildScene() {
     final int digits =
         _phoneController.text.replaceAll(RegExp(r'\D'), '').length;
     final (AttractionScene scene, double progress) = switch (_stage) {
@@ -344,23 +343,18 @@ class _LoginScreenState extends State<LoginScreen> {
           _smsCodeController.text.length / 6
         ),
     };
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        AttraAttraction(
-          scene: scene,
-          progress: progress,
-          waiting: widget.isLoading,
-          failures: _failures,
-          height: (available * 0.21).clamp(84, 190).toDouble(),
-        ),
-        _Resize(
-          child: _stage == _LoginStage.methods
-              ? const _AttraWordmark()
-              : const SizedBox(width: 120),
-        ),
-      ],
-    );
+    return Row(children: [
+      const Expanded(child: VioletTitle('attra', white: true, size: 44)),
+      SizedBox(
+          width: 56,
+          child: AttraAttraction(
+            scene: scene,
+            progress: progress,
+            waiting: widget.isLoading,
+            failures: _failures,
+            height: 44,
+          )),
+    ]);
   }
 
   Widget _buildMethods(bool showApple) {
@@ -369,26 +363,20 @@ class _LoginScreenState extends State<LoginScreen> {
       key: const ValueKey<String>('login-methods'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          'Menos ruido.\nMás conexión.',
+        Text.rich(
+          const TextSpan(
+              text: 'Aquí no coleccionas matches.\nConoces personas',
+              children: [TextSpan(text: '.', style: TextStyle(color: violet))]),
           style: theme.textTheme.displaySmall?.copyWith(
+            shadows: const [Shadow(color: Colors.black87, blurRadius: 16)],
             color: Colors.white,
-            fontSize: 30,
+            fontSize: MediaQuery.sizeOf(context).width < 370 ? 26 : 30,
             height: 1.1,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -1.35,
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          'Conoce personas con intención y deja que la conversación haga el resto.',
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: Colors.white.withValues(alpha: 0.82),
-            fontSize: 16,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         // Guideline 1.2: la aceptacion del EULA se presenta ANTES de cualquier
         // metodo de registro/acceso y bloquea todos ellos hasta marcarla.
         _TermsGate(
@@ -587,7 +575,9 @@ class _LoginScreenState extends State<LoginScreen> {
 /// La hoja del formulario: pegada al borde inferior en el móvil y suelta en
 /// pantallas anchas.
 class _LoginSheet extends StatelessWidget {
-  const _LoginSheet({required this.child, required this.wide});
+  const _LoginSheet(
+      {required this.child, required this.wide, required this.form});
+  final bool form;
 
   final Widget child;
   final bool wide;
@@ -602,7 +592,20 @@ class _LoginSheet extends StatelessWidget {
       margin: EdgeInsets.only(bottom: wide ? 28 : 0),
       padding: EdgeInsets.fromLTRB(22, 24, 22, 20 + (wide ? 0 : safe)),
       decoration: BoxDecoration(
-        color: _loginPaper,
+        color: form ? const Color(0xF50D0C13) : null,
+        gradient: form
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x000D0C13),
+                  Color(0xAD0D0C13),
+                  Color(0xF50D0C13)
+                ],
+                stops: [0, .34, 1],
+              ),
+        border: form ? Border.all(color: Colors.white12) : null,
         borderRadius: wide
             ? const BorderRadius.all(r)
             : const BorderRadius.vertical(top: r),
@@ -632,27 +635,39 @@ class _Resize extends StatelessWidget {
         );
 }
 
-class _AttraWordmark extends StatelessWidget {
-  const _AttraWordmark();
+class _WelcomePhoto extends StatelessWidget {
+  const _WelcomePhoto({required this.child});
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      image: true,
-      label: 'Attra',
-      child: ColorFiltered(
-        colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-        // Medidas fijas: la hoja no se mueve cuando termina de cargar.
-        child: Image.asset(
-          'assets/images/ATTRA.png',
-          width: 110,
-          height: 34,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.high,
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Color(0xff24223D)),
+        Image(
+          image: kIsWeb
+              ? const PortraitAsset('assets/images/welcome.jpg')
+              : const AssetImage('assets/images/welcome.jpg') as ImageProvider,
+          fit: BoxFit.cover,
+          alignment: const Alignment(0, -.62),
+          excludeFromSemantics: true,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         ),
-      ),
-    );
-  }
+        const DecoratedBox(
+            decoration: BoxDecoration(
+                gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0, .23, .36, .57, .78, 1],
+          colors: [
+            Color(0x880E0D22),
+            Colors.transparent,
+            Colors.transparent,
+            Color(0xC70D0C13),
+            Color(0xFA0D0C13),
+            night
+          ],
+        ))),
+        child,
+      ]);
 }
 
 class _LoginBackButton extends StatelessWidget {
@@ -699,13 +714,15 @@ class _TermsGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color border = warning
         ? const Color(0xFFFF6B81)
-        : Colors.white.withValues(alpha: accepted ? 0.55 : 0.28);
+        : accepted
+            ? violet
+            : Colors.white24;
 
     return Container(
       key: const ValueKey<String>('login-terms-gate'),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: BoxDecoration(
-        color: const Color(0x660C0D10),
+        color: warning ? const Color(0xF336202A) : const Color(0xD3222129),
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         border: Border.all(color: border, width: warning ? 1.6 : 1),
       ),
@@ -738,7 +755,7 @@ class _TermsGate extends StatelessWidget {
                       fillColor: WidgetStateProperty.resolveWith<Color>(
                         (Set<WidgetState> states) =>
                             states.contains(WidgetState.selected)
-                                ? Colors.white
+                                ? violet
                                 : Colors.transparent,
                       ),
                     ),
@@ -752,7 +769,7 @@ class _TermsGate extends StatelessWidget {
                       'usuarios abusivos.',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 12.5,
+                        fontSize: 13,
                         height: 1.4,
                         fontWeight: FontWeight.w600,
                       ),
@@ -804,16 +821,23 @@ class _AuthButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool active = onPressed != null && !loading;
     final (Color background, Color foreground) = switch (style) {
-      _AuthButtonStyle.light => (AppColors.textPrimary, AppColors.brandInk),
-      _AuthButtonStyle.glass => (AppColors.surface, AppColors.textPrimary),
-      _AuthButtonStyle.dark => (AppColors.textPrimary, AppColors.brandInk),
+      _AuthButtonStyle.light => (violet, night),
+      _AuthButtonStyle.glass => (const Color(0xD3292833), Colors.white),
+      _AuthButtonStyle.dark => (violet, night),
     };
     // The EULA guard remains the callback owner; enabled only changes emphasis.
     return FilledButton(
       onPressed: active ? onPressed : null,
       style: FilledButton.styleFrom(
-        backgroundColor: enabled ? background : AppColors.surfaceHigh,
-        foregroundColor: enabled ? foreground : AppColors.textSecondary,
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        side: style == _AuthButtonStyle.glass
+            ? const BorderSide(color: Colors.white24)
+            : null,
+        backgroundColor: enabled || style == _AuthButtonStyle.glass
+            ? background
+            : const Color(0xFF9C90C9),
+        foregroundColor: foreground,
         minimumSize: const Size(48, 56),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       ),
@@ -919,7 +943,7 @@ class _PhoneField extends StatelessWidget {
           color: _loginSurface,
           borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
           border: Border.all(
-            color: focusNode.hasFocus ? _loginInk : _loginLine,
+            color: focusNode.hasFocus ? violet : _loginLine,
             width: focusNode.hasFocus ? 1.6 : 1,
           ),
         ),

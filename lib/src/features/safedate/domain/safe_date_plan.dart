@@ -15,7 +15,9 @@ enum SafeDatePlanStatus {
 
   bool get isActive => this == SafeDatePlanStatus.active;
   bool get isOpen =>
-      this == SafeDatePlanStatus.scheduled || this == SafeDatePlanStatus.active;
+      this == SafeDatePlanStatus.scheduled ||
+      isActive ||
+      this == SafeDatePlanStatus.alerted;
 
   static SafeDatePlanStatus fromValue(Object? v) {
     final String raw = (v ?? '').toString().trim().toLowerCase();

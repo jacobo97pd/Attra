@@ -1,0 +1,4 @@
+{
+  "name":"attra-pilot-launcher","private":true,"type":"module","engines":{"node":"^24.15.0 || >=26.0.0"},
+  "dependencies":{"firebase-tools":"16.0.1","qrcode":"1.5.4","@inquirer/prompts":"10.0.3"}
+}

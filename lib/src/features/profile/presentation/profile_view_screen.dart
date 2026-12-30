@@ -5,6 +5,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/attra_colors.dart';
 import '../../../widgets/attra_editorial.dart';
 import '../../../widgets/attra_image.dart';
+import '../../../widgets/attra_violet.dart';
 import '../../match/data/match_service.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../social/presentation/intent_badge.dart';
@@ -77,15 +78,31 @@ class ProfileViewScreen extends StatelessWidget {
 
     // Foto principal (hero).
     if (photos.isNotEmpty) {
-      items.add(AspectRatio(
-        aspectRatio: 3 / 4,
-        child: Semantics(
-          image: true,
-          label: 'Foto principal de ${profile.displayName}',
-          child: ExcludeSemantics(
-              child: AttraImage(
-                  url: photos.first.url,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusLg))),
+      items.add(ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          children: [
+            Positioned.fill(
+                child: Semantics(
+                    image: true,
+                    label: 'Foto principal de ${profile.displayName}',
+                    child: ExcludeSemantics(
+                        child: VioletPhoto(
+                            photos.first.url, profile.displayName)))),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  19,
+                  (MediaQuery.sizeOf(context).height * .37)
+                      .clamp(195, 366)
+                      .toDouble(),
+                  19,
+                  18),
+              child: Semantics(
+                  header: true,
+                  child: VioletName(profile.displayName, profile.age,
+                      verified: profile.verified)),
+            ),
+          ],
         ),
       ));
     }
@@ -96,11 +113,12 @@ class ProfileViewScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Semantics(
-            header: true,
-            child: Text('${profile.displayName}$ageText',
-                style: theme.textTheme.headlineLarge),
-          ),
+          if (photos.isEmpty)
+            Semantics(
+              header: true,
+              child: Text('${profile.displayName}$ageText',
+                  style: theme.textTheme.headlineLarge),
+            ),
           // Modo Amigos: badge de intención (oculto en dating, que es lo normal).
           if (!profile.intentMode.isDating)
             Padding(
@@ -111,7 +129,8 @@ class ProfileViewScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(children: <Widget>[
-                const Icon(Icons.place_outlined, size: 18),
+                Icon(Icons.place_outlined,
+                    size: 20, color: context.colors.accent),
                 const SizedBox(width: 6),
                 Expanded(child: Text(place, style: theme.textTheme.bodyMedium)),
               ]),
@@ -120,7 +139,8 @@ class ProfileViewScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(children: <Widget>[
-                const Icon(Icons.work_outline, size: 18),
+                Icon(Icons.work_outline,
+                    size: 20, color: context.colors.accent),
                 const SizedBox(width: 6),
                 Expanded(child: Text(work, style: theme.textTheme.bodyMedium)),
               ]),
@@ -156,7 +176,11 @@ class ProfileViewScreen extends StatelessWidget {
               runSpacing: 8,
               children: profile.interests
                   .map((String i) => Chip(
-                      label: Text(i), visualDensity: VisualDensity.compact))
+                      shape: const StadiumBorder(),
+                      side: BorderSide(color: context.colors.surfaceLine),
+                      backgroundColor: context.colors.surface,
+                      label: Text(i),
+                      visualDensity: VisualDensity.compact))
                   .toList(growable: false),
             ),
           ],
@@ -218,7 +242,12 @@ class ProfileViewScreen extends StatelessWidget {
     final MatchService? safetyService = matchService;
     return Scaffold(
       appBar: AppBar(
-        title: Text('${profile.displayName}$ageText'),
+        centerTitle: false,
+        title: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('${profile.displayName}$ageText',
+                style: const TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.w800))),
         actions: <Widget>[
           if (safetyService != null)
             SafetyMenuButton(

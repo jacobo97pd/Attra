@@ -314,21 +314,21 @@ class _UpsellWall extends StatelessWidget {
         children: <Widget>[
           Icon(Icons.public_rounded, size: 38, color: context.colors.accent),
           const SizedBox(height: 10),
-          Text('El modo viajes es Plus y Pro',
+          Text('Modo viajes en preparación',
               style: theme.textTheme.titleMedium
                   ?.copyWith(color: context.colors.textPrimary),
               textAlign: TextAlign.center),
           const SizedBox(height: 6),
           Text(
-            'Hazte Plus o Pro para explorar y hacer match en cualquier ciudad '
-            'del mundo antes de viajar.',
+            'En el futuro podrás explorar perfiles de otras ciudades '
+            'antes de viajar.',
             style: theme.textTheme.bodyMedium
                 ?.copyWith(color: context.colors.textSecondary),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 14),
           AttraPrimaryButton(
-            label: 'Ver planes',
+            label: 'Cómo funciona Attra',
             icon: Icons.workspace_premium_rounded,
             onPressed: onUpgrade,
           ),

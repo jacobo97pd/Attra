@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.94+102
+version: 1.0.98+107
 
 environment:
   sdk: ^3.5.4
@@ -42,6 +42,7 @@ dependencies:
   # Caché de imágenes en disco (perfiles/fotos): evita re-descargar y acelera
   # scroll y reentradas. Ver AttraImage.
   cached_network_image: ^3.4.1
+  http: ^1.6.0
   firebase_core: ^4.6.0
   firebase_auth: ^6.3.0
   cloud_firestore: ^6.2.0
@@ -89,6 +90,7 @@ dependencies:
   # almacenable en servidor. La contrapartida es que la moderación tiene que
   # ocurrir en el cliente (ver LiveModerationSampler).
   flutter_webrtc: ^0.12.6
+  livekit_client: 2.4.1
   # Mantiene la pantalla encendida MIENTRAS hay videollamada en vivo. El
   # proyecto no tenia ninguna dependencia equivalente (se reviso pubspec antes
   # de anadirla) y Flutter no expone keep-screen-on de serie. PORQUE hace
@@ -157,6 +159,7 @@ flutter:
     - assets/fonts/manrope/OFL.txt
     # Una a una: la carpeta guarda también originales pesados que no se usan.
     - assets/images/ATTRA.png
+    - assets/images/welcome.jpg
     - assets/images/attra_mark.png
     - assets/images/Cena.png
     - assets/images/cine.png
@@ -169,7 +172,6 @@ flutter:
     - assets/geo/country_names.json
     - assets/geo/cities/
     - assets/geo/coords/
-    - assets/login/
   shaders:
     - shaders/mercurio.frag
 

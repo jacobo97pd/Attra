@@ -176,3 +176,10 @@ test("signed-out requests are denied", { skip }, async () => {
   const res = await fetch(`${DOCS}/profileCards/${A}`);
   assert.equal(res.status, 403);
 });
+
+test("una ficha oculta exige ambas identidades correctas, incluso con un id de pareja coincidente", { skip }, async () => {
+  await seed(`likes/${A}_${B}`, { fromUid: C, toUid: B, status: "active" });
+  assert.equal(await read(B, `profileCards/${A}`), 403);
+  await seed(`matches/${A}_${B}`, { users: [A, C], status: "active" });
+  assert.equal(await read(B, `profileCards/${A}`), 403);
+});

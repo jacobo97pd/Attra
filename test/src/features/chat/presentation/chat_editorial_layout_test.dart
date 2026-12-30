@@ -207,6 +207,15 @@ void main() {
     await _pump(tester, _detail(service, replies: replies),
         width: 800, scale: 1);
 
+    if (!ChatDetailScreen.showExamples) {
+      expect(find.text('AI Challenge'), findsNothing);
+      expect(find.byKey(const ValueKey<String>('chat-guided-actions')),
+          findsNothing);
+      expect(find.byTooltip('Enviar mensaje'), findsOneWidget);
+      expect(replies.calls, 0);
+      expect(service.sent, isEmpty);
+      return;
+    }
     await tester.tap(find.text('AI Challenge'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Start Challenge'));
@@ -242,9 +251,13 @@ void main() {
     expect(composer.bottom, lessThanOrEqualTo(400));
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('AI Challenge'));
-    await tester.pumpAndSettle();
-    expect(find.text('Start Challenge'), findsOneWidget);
+    if (ChatDetailScreen.showExamples) {
+      await tester.tap(find.text('AI Challenge'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start Challenge'), findsOneWidget);
+    } else {
+      expect(find.text('AI Challenge'), findsNothing);
+    }
     expect(tester.getRect(find.byTooltip('Enviar mensaje')).bottom,
         lessThanOrEqualTo(400));
     expect(service.sent, isEmpty);

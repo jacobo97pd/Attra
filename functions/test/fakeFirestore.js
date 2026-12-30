@@ -81,7 +81,7 @@ function installFakeFirestore(mock, initial = {}) {
   mock.method(db, "runTransaction", async (fn) => {
     const queued = [];
     const tx = {
-      get: async (ref) => snapOf(ref),
+      get: async (ref) => ref.path ? snapOf(ref) : ref.get(),
       getAll: async (...refs) => refs.map(snapOf),
       set: (ref, value, options) => (queued.push(["set", ref, value, options]), tx),
       update: (ref, value) => (queued.push(["update", ref, value]), tx),
@@ -112,7 +112,7 @@ function installFakeFirestore(mock, initial = {}) {
   // Rangos (>=, <...) sobre Timestamps o numeros: como Firestore, un campo
   // ausente o de otro tipo no casa.
   const comparable = (v) =>
-    v && typeof v.toMillis === "function" ? v.toMillis() : typeof v === "number" ? v : null;
+    v instanceof Date ? v.getTime() : v && typeof v.toMillis === "function" ? v.toMillis() : typeof v === "number" ? v : null;
 
   const fakeQuery = (collPath, filters, lim = null, after = null) => ({
     where: (field, op, value) =>
@@ -136,6 +136,7 @@ function installFakeFirestore(mock, initial = {}) {
           filters.every(([field, op, value]) => {
             const v = fieldOf(docs.get(p), field);
             if (op === "==") return v === value;
+            if (op === "in") return value.includes(v);
             if (op === "array-contains") return Array.isArray(v) && v.includes(value);
             if ([">=", ">", "<=", "<"].includes(op)) {
               const a = comparable(v);

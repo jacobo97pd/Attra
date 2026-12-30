@@ -15,12 +15,14 @@ class DatePlansStrip extends StatelessWidget {
     required this.chatId,
     required this.currentUid,
     required this.service,
+    this.onConfirmed,
   });
 
   final String matchId;
   final String chatId;
   final String currentUid;
   final DatePlanService service;
+  final VoidCallback? onConfirmed;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +32,7 @@ class DatePlansStrip extends StatelessWidget {
           (BuildContext context, AsyncSnapshot<List<DatePlanProposal>> snap) {
         final List<DatePlanProposal> plans =
             snap.data ?? const <DatePlanProposal>[];
-        // Prioriza una propuesta confirmada reciente; si no, la última abierta.
+        // Prioriza la última votación abierta.
         DatePlanProposal? confirmed;
         DatePlanProposal? open;
         for (final DatePlanProposal p in plans) {
@@ -38,7 +40,7 @@ class DatePlansStrip extends StatelessWidget {
           if (p.status.isConfirmed && confirmed == null) confirmed = p;
           if (p.isActionable && open == null) open = p;
         }
-        final DatePlanProposal? plan = confirmed ?? open;
+        final DatePlanProposal? plan = open ?? confirmed;
         if (plan == null) return const SizedBox.shrink();
         if (plan.status.isConfirmed) {
           return _ConfirmedCard(plan: plan);
@@ -48,6 +50,7 @@ class DatePlansStrip extends StatelessWidget {
           chatId: chatId,
           currentUid: currentUid,
           service: service,
+          onConfirmed: onConfirmed,
         );
       },
     );
@@ -61,12 +64,14 @@ class _VotingCard extends StatefulWidget {
     required this.chatId,
     required this.currentUid,
     required this.service,
+    this.onConfirmed,
   });
 
   final DatePlanProposal plan;
   final String chatId;
   final String currentUid;
   final DatePlanService service;
+  final VoidCallback? onConfirmed;
 
   @override
   State<_VotingCard> createState() => _VotingCardState();
@@ -82,11 +87,12 @@ class _VotingCardState extends State<_VotingCard> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await widget.service.voteOption(
+      final result = await widget.service.voteOption(
         chatId: widget.chatId,
         planId: widget.plan.id,
         optionId: optionId,
       );
+      if (result == 'confirmed') widget.onConfirmed?.call();
     } on DatePlanServiceException catch (e) {
       _snack(e.message);
     } catch (_) {
@@ -223,7 +229,7 @@ class _OptionVoteRow extends StatelessWidget {
     final List<String> meta = <String>[
       if (option.rating != null)
         '⭐ ${option.rating!.toStringAsFixed(1)}'
-            '${option.reviewCount != null ? ' · ${option.reviewCount}' : ''}',
+            "${option.reviewCount != null ? ' · ${option.reviewCount}' : ''}",
       if (option.suggestedDateTime != null) _fmt(option.suggestedDateTime!),
     ];
     return Container(

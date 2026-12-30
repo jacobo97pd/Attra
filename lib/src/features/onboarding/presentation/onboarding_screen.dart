@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../../widgets/attra_violet.dart';
 import '../../../widgets/attra_attraction.dart';
 import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_motion.dart';
@@ -887,6 +888,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    const VioletTitle('attra', size: 40),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
@@ -1394,12 +1396,16 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   ],
                 ),
               ),
-              // La misma pieza del acceso: con cada paso, más cerca.
+              if (MediaQuery.sizeOf(context).width >=
+                  362 * MediaQuery.textScalerOf(context).scale(16) / 16) ...[
+                const VioletTitle('attra', size: 23),
+                const SizedBox(width: 4),
+              ],
               AttraAttraction(
                 scene: AttractionScene.approach,
                 progress: total < 2 ? 1 : position / (total - 1),
                 waiting: _submitting,
-                height: 46,
+                height: 32,
                 tone: MercuryTone.onSurface(context),
               ),
               IconButton(
@@ -1541,8 +1547,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget _buildIdentityStep(ThemeData theme, OnboardingDraft draft) {
     return _StepLayout(
       icon: _stepMeta[1].icon,
-      title: 'Identidad basica',
-      subtitle: 'Informacion esencial para tu perfil publico.',
+      title: 'Identidad básica',
+      subtitle: 'Así te conocerán las personas que vean tu perfil.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1565,7 +1571,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: 12),
           _buildSingleChoiceWrap(
-            title: 'Genero *',
+            title: 'Género *',
             options: _genderOptions,
             selected: draft.gender,
             onSelected: (String value) =>
@@ -1646,7 +1652,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return _StepLayout(
       icon: _stepMeta[2].icon,
       title: 'Apariencia',
-      subtitle: 'Describe rasgos generales sin entrar en detalles invasivos.',
+      subtitle:
+          'Estos rasgos ayudan a encontrar afinidades con lo que busca cada persona.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1684,7 +1691,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: 12),
           _buildSingleChoiceWrap(
-            title: 'Constitucion *',
+            title: 'Constitución *',
             options: _bodyTypeOptions,
             selected: draft.bodyType,
             onSelected: (String value) =>
@@ -1699,7 +1706,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return _StepLayout(
       icon: _stepMeta[3].icon,
       title: 'Perfil personal',
-      subtitle: 'Haz que tu perfil se sienta real y autentico.',
+      subtitle: 'Cuenta algo que te gustaría compartir en la primera llamada.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1709,7 +1716,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             maxLength: 240,
             decoration: const InputDecoration(
               labelText: 'Bio *',
-              hintText: 'Cuenta algo genuino sobre ti (minimo 20 caracteres).',
+              hintText:
+                  'Un plan que siempre te apetece… (mínimo 20 caracteres)',
               border: OutlineInputBorder(),
             ),
           ),
@@ -1717,7 +1725,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           if (_isRomantic(draft)) ...<Widget>[
             const SizedBox(height: 12),
             _buildSingleChoiceWrap(
-              title: 'Que buscas *',
+              title: '¿Qué buscas? *',
               options: _relationshipIntentOptions,
               selected: draft.relationshipIntent,
               onSelected: (String value) =>
@@ -1737,7 +1745,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             controller: _jobTitleController,
             decoration: const InputDecoration(
               labelText: 'Trabajo / ocupación',
-              hintText: 'Ej. Diseñadora, Ingeniero...',
+              hintText: 'Por ejemplo, diseño o ingeniería',
               border: OutlineInputBorder(),
             ),
           ),
@@ -1772,7 +1780,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return _StepLayout(
       icon: _stepMeta[4].icon,
       title: 'Estilo de vida',
-      subtitle: 'Compatibilidad sin juicios ni filtros rigidos.',
+      subtitle: 'Tu día a día también cuenta a la hora de conocer a alguien.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1793,7 +1801,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: 12),
           _buildSingleChoiceWrap(
-            title: 'Nivel fitness *',
+            title: 'Actividad física *',
             options: _fitnessOptions,
             selected: draft.fitnessLevel,
             onSelected: (String value) =>
@@ -1801,7 +1809,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: 12),
           _buildSingleChoiceWrap(
-            title: 'Quieres hijos *',
+            title: '¿Quieres tener hijos? *',
             options: _wantsChildrenOptions,
             selected: draft.wantsChildren,
             onSelected: (String value) =>
@@ -1809,7 +1817,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: 12),
           _buildSingleChoiceWrap(
-            title: 'Tienes hijos',
+            title: '¿Tienes hijos?',
             options: _hasChildrenOptions,
             selected: draft.hasChildren,
             onSelected: (String value) =>
@@ -1863,13 +1871,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget _buildStyleStep(ThemeData theme, OnboardingDraft draft) {
     return _StepLayout(
       icon: _stepMeta[5].icon,
-      title: 'Estilo y vibe',
-      subtitle: 'Define tu energia para personalizar la experiencia.',
+      title: 'Estilo y personalidad',
+      subtitle:
+          'Elige los rasgos que mejor te describen. Puedes marcar varios.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _buildMultiChoiceWrap(
-            title: 'Fashion style *',
+            title: 'Cómo vistes *',
             options: _fashionStyleOptions,
             selected: draft.fashionStyle,
             onChanged: (List<String> values) =>
@@ -1877,7 +1886,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: 16),
           _buildMultiChoiceWrap(
-            title: 'Personality tags *',
+            title: 'Cómo eres *',
             options: _personalityOptions,
             selected: draft.personalityTags,
             onChanged: (List<String> values) =>
@@ -1885,6 +1894,22 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
         ],
       ),
+    );
+  }
+
+  Widget _rangeTitle(String label, String value) {
+    final theme = Theme.of(context);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 4,
+      spacing: 10,
+      children: [
+        Text(label, style: theme.textTheme.titleSmall),
+        Text(value,
+            style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary, fontWeight: FontWeight.w800)),
+      ],
     );
   }
 
@@ -1897,7 +1922,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return _StepLayout(
       icon: _stepMeta[6].icon,
       title: 'Preferencias iniciales',
-      subtitle: 'Personaliza a quien te mostraremos mas frecuentemente.',
+      subtitle:
+          'Elige a quién te gustaría conocer. Puedes ajustar estas preferencias más adelante.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1905,14 +1931,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           // citas/ambas (intent-first). En amistad/grupos no aplica.
           if (_isRomantic(draft)) ...<Widget>[
             InterestedInPicker(
-              title: 'Interes inicial *',
+              title: 'Me interesan *',
               selected: draft.interestedIn,
               onChanged: (List<String> values) =>
                   _updateDraft(draft.copyWith(interestedIn: values)),
             ),
             const SizedBox(height: 16),
           ],
-          Text('Rango de edad preferido *', style: theme.textTheme.titleSmall),
+          _rangeTitle('Rango de edad preferido *',
+              '${draft.preferredAgeMin}–${draft.preferredAgeMax} años'),
           RangeSlider(
             min: _minimumAge.toDouble(),
             max: 80,
@@ -1932,7 +1959,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             },
           ),
           const SizedBox(height: 12),
-          Text('Distancia maxima: ${draft.maxDistanceKm} km *'),
+          _rangeTitle('Distancia máxima *', '${draft.maxDistanceKm} km'),
           Slider(
             min: 1,
             max: 500,
@@ -1955,7 +1982,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: 12),
           _buildMultiChoiceWrap(
-            title: 'Lifestyle que te atrae',
+            title: 'Estilo de vida que te atrae',
             options: _lifestylePreferenceOptions,
             selected: draft.lifestylePreferences,
             onChanged: (List<String> values) =>
@@ -2578,6 +2605,7 @@ class _StepProgress extends StatelessWidget {
       children: List<Widget>.generate(total, (int i) {
         final bool filled = i <= current;
         return Expanded(
+          flex: i == current ? 2 : 1,
           child: Padding(
             padding: EdgeInsets.only(right: i == total - 1 ? 0 : 5),
             child: AnimatedContainer(
@@ -2587,7 +2615,7 @@ class _StepProgress extends StatelessWidget {
               height: 5,
               decoration: BoxDecoration(
                 color:
-                    filled ? context.colors.accent : context.colors.surfaceHigh,
+                    filled ? context.colors.accent : context.colors.surfaceLine,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
               ),
             ),
@@ -2842,15 +2870,15 @@ const List<_OptionItem> _zodiacOptions = <_OptionItem>[
 
 const List<_OptionItem> _languageOptions = <_OptionItem>[
   _OptionItem(value: 'es', label: 'Español'),
-  _OptionItem(value: 'en', label: 'Ingles'),
-  _OptionItem(value: 'fr', label: 'Frances'),
+  _OptionItem(value: 'en', label: 'Inglés'),
+  _OptionItem(value: 'fr', label: 'Francés'),
   _OptionItem(value: 'it', label: 'Italiano'),
-  _OptionItem(value: 'de', label: 'Aleman'),
-  _OptionItem(value: 'pt', label: 'Portugues'),
+  _OptionItem(value: 'de', label: 'Alemán'),
+  _OptionItem(value: 'pt', label: 'Portugués'),
 ];
 
 const List<_OptionItem> _eyeColorOptions = <_OptionItem>[
-  _OptionItem(value: 'brown', label: 'Marron'),
+  _OptionItem(value: 'brown', label: 'Marrón'),
   _OptionItem(value: 'blue', label: 'Azul'),
   _OptionItem(value: 'green', label: 'Verde'),
   _OptionItem(value: 'gray', label: 'Gris'),
@@ -2875,17 +2903,17 @@ const List<_OptionItem> _hairTypeOptions = <_OptionItem>[
 
 const List<_OptionItem> _bodyTypeOptions = <_OptionItem>[
   _OptionItem(value: 'slim', label: 'Delgado'),
-  _OptionItem(value: 'athletic', label: 'Atletico'),
+  _OptionItem(value: 'athletic', label: 'Atlético'),
   _OptionItem(value: 'average', label: 'Medio'),
   _OptionItem(value: 'curvy', label: 'Curvy'),
   _OptionItem(value: 'plus_size', label: 'Grande'),
 ];
 
 const List<_OptionItem> _relationshipIntentOptions = <_OptionItem>[
-  _OptionItem(value: 'serious_relationship', label: 'Relacion seria'),
+  _OptionItem(value: 'serious_relationship', label: 'Relación seria'),
   _OptionItem(value: 'meet_people', label: 'Conocer gente'),
   _OptionItem(value: 'casual', label: 'Algo casual'),
-  _OptionItem(value: 'open_to_see', label: 'Abierto a ver que surge'),
+  _OptionItem(value: 'open_to_see', label: 'Ver qué surge'),
 ];
 
 const List<_OptionItem> _smokingOptions = <_OptionItem>[
@@ -2906,9 +2934,9 @@ const List<_OptionItem> _fitnessOptions = <_OptionItem>[
 ];
 
 const List<_OptionItem> _wantsChildrenOptions = <_OptionItem>[
-  _OptionItem(value: 'yes', label: 'Si'),
+  _OptionItem(value: 'yes', label: 'Sí'),
   _OptionItem(value: 'no', label: 'No'),
-  _OptionItem(value: 'maybe', label: 'Quizas'),
+  _OptionItem(value: 'maybe', label: 'Quizás'),
 ];
 
 const List<_OptionItem> _socialStyleOptions = <_OptionItem>[
@@ -2933,7 +2961,7 @@ const List<_OptionItem> _fashionStyleOptions = <_OptionItem>[
 
 const List<_OptionItem> _personalityOptions = <_OptionItem>[
   _OptionItem(value: 'ambitious', label: 'Ambicioso'),
-  _OptionItem(value: 'empathetic', label: 'Empatico'),
+  _OptionItem(value: 'empathetic', label: 'Empático'),
   _OptionItem(value: 'fun', label: 'Divertido'),
   _OptionItem(value: 'creative', label: 'Creativo'),
   _OptionItem(value: 'calm', label: 'Tranquilo'),
@@ -2953,7 +2981,7 @@ const List<_OptionItem> _appearancePreferenceOptions = <_OptionItem>[
   _OptionItem(value: 'natural_look', label: 'Look natural'),
   _OptionItem(value: 'elegant_look', label: 'Look elegante'),
   _OptionItem(value: 'urban_style', label: 'Estilo urbano'),
-  _OptionItem(value: 'sporty_vibe', label: 'Vibe deportiva'),
+  _OptionItem(value: 'sporty_vibe', label: 'Estilo deportivo'),
 ];
 
 /// Voltea horizontalmente la selfie (quita el efecto espejo de la cámara

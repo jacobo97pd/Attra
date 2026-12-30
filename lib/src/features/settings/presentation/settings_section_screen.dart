@@ -1,3 +1,4 @@
+import '../../integrations/integrations_config.dart';
 import 'package:flutter/material.dart';
 import '../../../widgets/attra_backgrounds.dart';
 import '../../../widgets/attra_badges.dart';
@@ -54,7 +55,10 @@ class _SettingsSectionScreenState extends State<SettingsSectionScreen> {
           final ThemeData theme = Theme.of(context);
           final List<Widget> settingTiles = <Widget>[
             for (final SettingDefinition def in section.definitions)
-              if (def.userVisible) _buildSettingTile(context, def),
+              if (def.userVisible &&
+                  (def.key != 'integrations.spotify' ||
+                      IntegrationsConfig.isSpotifyConfigured))
+                _buildSettingTile(context, def),
           ];
           final List<Widget> actionTiles = <Widget>[
             for (final SettingsAction action in section.actions)
@@ -642,7 +646,7 @@ class _ConsentHistoryScreen extends StatelessWidget {
                 title: Text(r.purpose),
                 subtitle: Text(
                   '${r.granted ? 'Otorgado' : 'Retirado'} · base: ${r.legalBasis}'
-                  '${r.recordedAt != null ? ' · ${_fmt(r.recordedAt!)}' : ''}',
+                  "${r.recordedAt != null ? ' · ${_fmt(r.recordedAt!)}' : ''}",
                 ),
               );
             },

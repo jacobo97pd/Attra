@@ -25,6 +25,7 @@ class FeedFilters {
     this.smoking,
     this.drinking,
     this.educationLevel,
+    this.details = const <String, String>{},
     this.ethnicity,
     this.religion,
     this.verifiedOnly = false,
@@ -47,6 +48,20 @@ class FeedFilters {
   final String? smoking;
   final String? drinking;
   final String? educationLevel;
+
+  /// Misma clave y valor que el catálogo de «Cómo soy».
+  final Map<String, String> details;
+  static const Set<String> detailKeys = {
+    'eyes',
+    'hair',
+    'bodyType',
+    'tattoos',
+    'glasses',
+    'children',
+    'familyPlans',
+    'diet',
+    'zodiac',
+  };
   final String? ethnicity;
   final String? religion;
   final bool verifiedOnly;
@@ -94,7 +109,7 @@ class FeedFilters {
   bool get isDefault => activeCount == 0;
 
   int get activeCount {
-    int n = 0;
+    int n = details.length;
     if (minAge != ageFloor || maxAge != ageCeil) n++;
     if (showGenders.isNotEmpty) n++;
     if (onlyWithPhoto) n++;
@@ -134,6 +149,7 @@ class FeedFilters {
     bool clearDrinking = false,
     String? educationLevel,
     bool clearEducation = false,
+    Map<String, String>? details,
     String? ethnicity,
     bool clearEthnicity = false,
     String? religion,
@@ -158,6 +174,7 @@ class FeedFilters {
       drinking: clearDrinking ? null : (drinking ?? this.drinking),
       educationLevel:
           clearEducation ? null : (educationLevel ?? this.educationLevel),
+      details: details ?? this.details,
       ethnicity: clearEthnicity ? null : (ethnicity ?? this.ethnicity),
       religion: clearReligion ? null : (religion ?? this.religion),
       verifiedOnly: verifiedOnly ?? this.verifiedOnly,
@@ -172,6 +189,7 @@ class FeedFilters {
 
   /// Claves de "no negociable" de los filtros de Plus.
   static const Set<String> plusKeys = <String>{
+    ...detailKeys,
     kGoal,
     kSmoking,
     kDrinking,
@@ -184,6 +202,7 @@ class FeedFilters {
 
   /// ¿Hay algún filtro de Plus puesto?
   bool get hasPlusFilters =>
+      details.isNotEmpty ||
       relationshipGoal != null ||
       smoking != null ||
       drinking != null ||
@@ -222,6 +241,7 @@ class FeedFilters {
         'smoking': smoking,
         'drinking': drinking,
         'educationLevel': educationLevel,
+        if (details.isNotEmpty) 'details': details,
         'ethnicity': ethnicity,
         'religion': religion,
         'verifiedOnly': verifiedOnly,
@@ -265,6 +285,11 @@ class FeedFilters {
       smoking: str(s['smoking']),
       drinking: str(s['drinking']),
       educationLevel: str(s['educationLevel']),
+      details: {
+        if (s['details'] is Map)
+          for (final key in detailKeys)
+            if (str(s['details'][key]) != null) key: str(s['details'][key])!,
+      },
       ethnicity: str(s['ethnicity']),
       religion: str(s['religion']),
       verifiedOnly: s['verifiedOnly'] == true,

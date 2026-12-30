@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// C17/C24: tras bloquear o deshacer el match, la otra persona seguía en la
-/// lista de Chats de los dos, a menudo en "Matches nuevos". El bloqueo promete
+/// lista de Chats de los dos, a menudo en "Nuevos matches". El bloqueo promete
 /// "no volveréis a veros en la app".
 ///
 /// El servicio falso devuelve los chats SIN filtrar (como hacía el stream
@@ -92,7 +92,7 @@ void main() {
       _chat('gala', 'active', lastType: 'text'),
     ]);
 
-    expect(find.text('Matches nuevos'), findsOneWidget);
+    expect(find.text('Nuevos matches'), findsOneWidget);
     expect(find.text('Perfil ana'), findsOneWidget);
     expect(find.text('Perfil gala'), findsOneWidget);
 
@@ -102,14 +102,14 @@ void main() {
   });
 
   testWidgets(
-      'un cierre con elegancia queda archivado en Conversaciones, nunca en '
-      '"Matches nuevos"', (WidgetTester tester) async {
+      'un cierre con elegancia queda archivado en Mensajes, nunca en '
+      '"Nuevos matches"', (WidgetTester tester) async {
     await _pump(tester, <Chat>[
       _chat('fran', 'closed', lastType: 'closure', closedBy: 'fran'),
     ]);
 
-    expect(find.text('Matches nuevos'), findsNothing);
-    expect(find.text('Conversaciones'), findsOneWidget);
+    expect(find.text('Nuevos matches'), findsNothing);
+    expect(find.text('Mensajes'), findsOneWidget);
     expect(find.text('Perfil fran'), findsOneWidget);
     expect(find.text('último de fran'), findsOneWidget);
   });
@@ -123,7 +123,7 @@ void main() {
 
     expect(find.text('Perfil bea'), findsNothing);
     expect(find.text('Perfil dani'), findsNothing);
-    expect(find.text('Matches nuevos'), findsNothing);
-    expect(find.text('Conversaciones'), findsNothing);
+    expect(find.text('Nuevos matches'), findsNothing);
+    expect(find.text('Mensajes'), findsNothing);
   });
 }

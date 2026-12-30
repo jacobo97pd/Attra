@@ -1,3 +1,4 @@
+import '../../../widgets/attra_violet.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -152,6 +153,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final _introKey = GlobalKey();
   final ImagePicker _imagePicker = ImagePicker();
 
   ProfileCompletionState? _profile;
@@ -424,8 +426,15 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const _AttraTitleLogo(),
+        toolbarHeight: 76,
+        centerTitle: false,
+        title: const VioletTitle('Mi perfil'),
         actions: <Widget>[
+          if (widget.onOpenSettings != null)
+            IconButton(
+                onPressed: widget.onOpenSettings,
+                tooltip: 'Ajustes',
+                icon: const Icon(Icons.settings_outlined)),
           IconButton(
             onPressed: _busy ? null : _reload,
             tooltip: 'Actualizar',
@@ -442,34 +451,55 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 _buildHeaderCard(theme),
+                const SizedBox(height: 16),
+                ProfileStrengthCard(
+                  percent: profile.percent,
+                  onEdit: () {
+                    final target = _introKey.currentContext;
+                    if (target != null &&
+                        profile.pendingTasks.length == 1 &&
+                        profile.pendingTasks.single
+                            .toLowerCase()
+                            .contains('nota de voz')) {
+                      Scrollable.ensureVisible(target,
+                          alignment: .2,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 280));
+                    } else {
+                      _openEditTraits();
+                    }
+                  },
+                  pendingTasks: profile.pendingTasks,
+                ),
                 const SizedBox(height: 32),
                 _buildAdditionalPhotosCard(theme, profile),
                 const SizedBox(height: 32),
                 _buildPromptsCard(theme, profile),
                 const SizedBox(height: 32),
                 IntroMediaEditor(
+                  key: _introKey,
                   loadMedia: widget.onLoadIntroMedia,
                   onUploadAudio: widget.onUploadIntroAudio,
                   onDeleteAudio: widget.onDeleteIntroAudio,
                   onUploadVideo: widget.onUploadIntroVideo,
                   onDeleteVideo: widget.onDeleteIntroVideo,
                 ),
-                const SizedBox(height: 32),
-                ProfileStrengthCard(
-                  percent: profile.percent,
-                  onEdit: _openEditTraits,
-                  pendingTasks: profile.pendingTasks,
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
                 Text(
-                  'Completa más datos para mejorar la relevancia del matching y desbloquear recompensas.',
-                  style: theme.textTheme.bodySmall,
+                  'Comparte lo que te representa. En Editar perfil puedes elegir qué detalles mostrar.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                      height: 1.35, color: context.colors.textSecondary),
                 ),
                 const SizedBox(height: 32),
                 const AttraSectionHeading(title: 'Tu experiencia'),
                 const SizedBox(height: 12),
                 Material(
                   color: context.colors.surface,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      side: BorderSide(color: context.colors.surfaceLine)),
+                  clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: <Widget>[
                       if (widget.onOpenFriendMode != null)
@@ -512,58 +542,52 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeaderCard(ThemeData theme) {
-    final String displayName = widget.user?.displayName ?? 'Usuario';
-    final String email = widget.user?.email ?? 'Sin email';
-
-    final String photoUrl = widget.user?.photoUrl ?? '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Semantics(
-          header: true,
-          child: Text(displayName, style: theme.textTheme.headlineLarge),
-        ),
-        const SizedBox(height: 6),
-        Text(email, style: theme.textTheme.bodyMedium),
-        // Attra Clear §8: badge positivo (lo escribe el backend).
-        if (widget.user?.hasReliabilityBadge ?? false) ...<Widget>[
-          const SizedBox(height: 6),
-          const ReliabilityBadge(compact: true),
-        ],
-        if (photoUrl.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 20),
-          Semantics(
-            image: true,
-            label: 'Tu foto principal',
-            child: ExcludeSemantics(
-              child: AspectRatio(
-                aspectRatio: 3 / 4,
-                child: AttraImage(
-                    url: photoUrl,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusLg)),
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: <Widget>[
-            FilledButton.icon(
-              onPressed: _busy ? null : _previewProfile,
-              icon: const Icon(Icons.visibility_outlined, size: 18),
-              label: const Text('Ver mi perfil'),
-            ),
-            TextButton.icon(
-              onPressed: _busy ? null : _openEditTraits,
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('Editar información'),
-            ),
-          ],
-        ),
-      ],
-    );
+    final user = widget.user;
+    final displayName = user?.displayName ?? 'Usuario';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AspectRatio(
+          aspectRatio: 1.18,
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(fit: StackFit.expand, children: [
+                VioletPhoto(user?.photoUrl, displayName),
+                Positioned(
+                    left: 16,
+                    right: 12,
+                    bottom: 14,
+                    child: Row(children: [
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            VioletName(displayName, user?.age,
+                                verified: user?.identityApproved ?? false),
+                            if (user != null && user.city.isNotEmpty)
+                              Row(children: [
+                                const Icon(Icons.location_on_outlined,
+                                    size: 18, color: Colors.white),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                    child: Text(user.city,
+                                        style: const TextStyle(
+                                            color: Colors.white, fontSize: 16),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis)),
+                              ]),
+                          ])),
+                      VioletCircle(Icons.visibility_outlined, 'Vista previa',
+                          _busy ? null : _previewProfile),
+                    ])),
+              ]))),
+      const SizedBox(height: 14),
+      FilledButton.icon(
+          style: violetButton(),
+          onPressed: _busy ? null : _openEditTraits,
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Editar perfil')),
+      if (user?.hasReliabilityBadge ?? false)
+        const ReliabilityBadge(compact: true),
+    ]);
   }
 
   Widget _buildUpgradeCard(ThemeData theme) {
@@ -630,9 +654,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildAiVisualCard(ThemeData theme) {
     return _serviceRow(
       icon: Icons.auto_awesome_outlined,
-      title: 'IA visual · Pro',
+      title: 'Afinidad visual',
       subtitle:
-          'Encuentra parecidos a una foto de referencia y mejora tu perfil.',
+          'Una referencia opcional para descubrir afinidades, sin puntuar la belleza.',
       onTap: widget.onOpenAiVisual,
     );
   }
@@ -658,9 +682,13 @@ class _HomeScreenState extends State<HomeScreen> {
       key: key,
       minTileHeight: 72,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      leading: Icon(icon, size: 22, color: context.colors.textSecondary),
-      title: Text(title, style: theme.textTheme.bodyLarge),
-      subtitle: Text(subtitle, style: theme.textTheme.bodyMedium),
+      leading: Icon(icon, size: 24, color: context.colors.accent),
+      title: Text(title,
+          style:
+              theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
+      subtitle: Text(subtitle,
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: context.colors.textSecondary)),
       trailing: Icon(Icons.chevron_right,
           size: 20, color: context.colors.textSecondary),
       onTap: onTap,
@@ -674,11 +702,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return SwitchListTile.adaptive(
       value: active,
       onChanged: _busy ? null : _toggleSlowDating,
-      secondary: Icon(Icons.spa_outlined,
-          size: 22, color: context.colors.textSecondary),
-      title: Text('Slow Dating', style: theme.textTheme.bodyLarge),
+      secondary:
+          Icon(Icons.spa_outlined, size: 24, color: context.colors.accent),
+      title: Text('Slow Dating',
+          style:
+              theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
       subtitle: Text(
-        '${active ? 'Activo. ' : ''}Citas con calma: menos perfiles pero más afines a ti.',
+        '${active ? 'Activo. ' : ''}Descubre menos perfiles y más afinidades.',
         style: theme.textTheme.bodyMedium,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -918,25 +948,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _AttraTitleLogo extends StatelessWidget {
-  const _AttraTitleLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Attra',
-      image: true,
-      child: Image.asset(
-        'assets/images/ATTRA.png',
-        height: 28,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.high,
-        color: context.colors.textPrimary,
-      ),
     );
   }
 }

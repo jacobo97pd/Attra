@@ -17,7 +17,7 @@ import '../domain/ai_reference_state.dart';
 import '../domain/profile_insight.dart';
 import '../../../widgets/attra_alive.dart';
 
-/// Pantalla de IA visual de Attra Pro. Gating en cascada:
+/// Pantalla de Tu referencia visual. Gating en cascada:
 /// 1. No Pro -> upsell.
 /// 2. Pro sin consentimiento -> pedir consentimiento (dato biométrico, RGPD).
 /// 3. Pro + consentimiento -> subir foto de referencia + insights del perfil.
@@ -321,7 +321,7 @@ class _AiVisualScreenState extends State<AiVisualScreen> {
     return Scaffold(
       backgroundColor: context.colors.bg,
       appBar: AppBar(
-        title: const Text('IA visual · Pro'),
+        title: const Text('Afinidad visual'),
       ),
       body: !widget.isPro
           ? _upsell(context)
@@ -345,15 +345,15 @@ class _AiVisualScreenState extends State<AiVisualScreen> {
             Text('IA visual de Attra Pro', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             const Text(
-              'Sube una foto de referencia y te mostraremos personas con un '
-              'parecido estético, además de mejorar tu perfil con IA.',
+              'Esta función opcional está en preparación. Solo se compararán '
+              'perfiles que den permiso. La afinidad nunca será una nota de belleza.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: widget.onUpgrade,
               icon: const Icon(Icons.workspace_premium),
-              label: const Text('Hazte Pro'),
+              label: const Text('Cómo funciona Attra'),
             ),
           ],
         ),

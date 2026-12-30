@@ -34,17 +34,9 @@ setGlobalOptions({
 export { sendLike, passProfile } from "./likes";
 export { sendAttra } from "./attras";
 export { rewindFeedAction } from "./rewind";
-export {
-  sendMessage,
-  sendMediaMessage,
-  markMessagesAsRead,
-  markChatAsUnread,
-  setTyping,
-  openBombImage,
-  sendDateProposal,
-  respondDateProposal,
-  closeConversationGracefully,
-} from "./chat";
+// Se mantienen los nombres desplegados. Los clientes antiguos reciben una
+// negativa explícita al intentar escribir, incluso durante una migración.
+export * from "./retiredChat";
 export {
   sendPendingReplyNudges,
   answerDateFollowUp,
@@ -68,17 +60,10 @@ export {
 export {
   createStory,
   viewStory,
-  replyToStory,
   deleteStory,
   cleanupExpiredStories,
 } from "./stories";
 export { completeSparkSession, sweepSparkSessions } from "./spark";
-export {
-  startDoubleAnswer,
-  submitDoubleAnswer,
-  startTwoTruths,
-  guessTwoTruths,
-} from "./journey_games";
 export {
   activateBoost,
   expireBoosts,
@@ -86,11 +71,6 @@ export {
   getBoostSummary,
   recordBoostImpression,
 } from "./boosts";
-export {
-  createDatePlanProposal,
-  generateDatePlanSuggestions,
-  voteDatePlan,
-} from "./datePlans";
 export {
   createFriendGroup,
   requestJoinGroup,
@@ -116,12 +96,7 @@ export {
 } from "./safedate";
 export { grantConsumable } from "./consumables";
 export { verifyPurchase } from "./subscriptions";
-export { suggestReplies } from "./chatSuggestions";
 export {
-  startChatGame,
-  respondChatGame,
-  finishChatGame,
-  abandonChatGame,
   // Barridos por VENCIMIENTO. Sin exportarlos aqui no se despliegan y las
   // sesiones se quedan 'active' para siempre: el veredicto de la IA no llega
   // nunca y el par no puede volver a jugar.
@@ -195,3 +170,8 @@ export {
   onEntitlementsWrittenSyncDiscovery,
 } from "./discovery";
 export { resolveTravelDestination } from "./travel";
+
+export { filterCandidates } from "./discovery";
+export { eraseAfterAuth } from "./eraseAccount";
+export { retireProfileMedia } from "./retireProfileMedia";
+export { attraCall, attraCloseRoom, attraCallStopped, attraMatchChanged } from "./calls";

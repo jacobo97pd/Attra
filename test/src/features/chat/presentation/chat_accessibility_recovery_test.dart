@@ -19,6 +19,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 
 class _Chats implements ChatService {
+  // Las dos fotos comparten URL, pero los Hero deben conservar sus IDs.
+  @override
+  Future<String> attachment(String chatId, String messageId) async => '';
+
   List<Chat> chats = <Chat>[];
   bool failChats = false;
   bool failMessages = false;

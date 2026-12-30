@@ -766,8 +766,14 @@ class SessionController extends ChangeNotifier {
     );
 
     try {
-      await _userRepository.deleteUserData(uid);
-      await _authService.deleteCurrentUserAccount();
+      await _authService.deleteCurrentUserAccount(eraseData: () async {
+        try {
+          await _userRepository.deleteUserData(uid);
+        } on FirebaseException catch (error) {
+          // Las reglas nuevas reservan este borrado a eraseAfterAuth.
+          if (error.code != 'permission-denied') rethrow;
+        }
+      });
       _clearPhoneFlow();
     } on AuthFailure catch (error) {
       _emit(
@@ -1037,19 +1043,10 @@ class SessionController extends ChangeNotifier {
   Future<List<SeedProfile>> loadSeedProfiles() async {
     final AppUser? me = _state.user;
     final String uid = me?.uid ?? '';
-    // Seeds (bots) son la base; los perfiles reales (discovery) se anaden si
-    // la lectura esta permitida. Si discovery falla (reglas aun no publicadas),
-    // el feed sigue mostrando los seeds.
-    final List<SeedProfile> seeds = await _userRepository.fetchSeedProfiles();
-    List<SeedProfile> discovery = const <SeedProfile>[];
-    try {
-      discovery = await _userRepository.fetchDiscoveryProfiles(
-        excludeUid: uid,
-        countryIso2s: discoveryCountriesFor(me),
-      );
-    } catch (_) {
-      discovery = const <SeedProfile>[];
-    }
+    final discovery = await _userRepository.fetchDiscoveryProfiles(
+      excludeUid: uid,
+      countryIso2s: discoveryCountriesFor(me),
+    );
 
     // BOOST PAGADO: quien tiene un Boost activo entra al pool SIEMPRE, aunque
     // caiga fuera del corte general.
@@ -1063,11 +1060,12 @@ class SessionController extends ChangeNotifier {
       uid: uid,
       alreadyInPool: <String>{
         ...discovery.map((SeedProfile p) => p.id),
-        ...seeds.map((SeedProfile p) => p.id),
       },
     );
 
-    return <SeedProfile>[...boosted, ...discovery, ...seeds];
+    return <SeedProfile>[...boosted, ...discovery]
+        .where((p) => !p.isBot)
+        .toList();
   }
 
   /// Países (ISO2) por los que se consulta discovery: el de casa y, si hay un

@@ -94,9 +94,8 @@ class ConnectionLabScreen extends StatelessWidget {
                 ),
                 LabBigCard(
                   icon: Icons.insights_rounded,
-                  title: 'AI Compatibility',
-                  subtitle:
-                      'See why you might click, with reasons and not just a %.',
+                  title: 'En común',
+                  subtitle: 'Intereses e intenciones que habéis compartido.',
                   accent: AppColors.gold,
                   onTap: () => _push(
                     context,
@@ -108,9 +107,8 @@ class ConnectionLabScreen extends StatelessWidget {
                 ),
                 LabBigCard(
                   icon: Icons.event_available_rounded,
-                  title: 'Date Planner',
-                  subtitle:
-                      'Easy first-date ideas and a message to propose them.',
+                  title: 'Ideas para quedar',
+                  subtitle: 'Tres ideas y un ejemplo de mensaje para copiar.',
                   accent: AppColors.nightBlue,
                   onTap: () => _push(context, const DatePlannerScreen()),
                 ),

@@ -37,6 +37,9 @@ class ActiveDateScreen extends StatefulWidget {
 class _ActiveDateScreenState extends State<ActiveDateScreen> {
   bool _sharing = false;
   bool _busy = false;
+  String _locationState = 'Esperando una ubicación confirmada…';
+  bool _sendingLocation = false;
+  int _revision = 0;
   Timer? _locTimer;
 
   @override
@@ -70,6 +73,15 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
   }
 
   Future<void> _pushLocation() async {
+    if (!mounted || !_sharing || _sendingLocation) return;
+    _sendingLocation = true;
+    final revision = _revision;
+    void status(String label) {
+      if (mounted && _sharing && revision == _revision) {
+        setState(() => _locationState = label);
+      }
+    }
+
     try {
       LocationPermission perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
@@ -77,19 +89,26 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
       }
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever) {
+        status('Sin permiso de ubicación. No se actualiza tu posición.');
         return;
       }
       final Position pos = await Geolocator.getCurrentPosition(
         locationSettings:
             const LocationSettings(accuracy: LocationAccuracy.medium),
       ).timeout(const Duration(seconds: 8));
+      if (!mounted || !_sharing || revision != _revision) return;
       await widget.service.updateLiveLocation(
         widget.plan.id,
         latitude: pos.latitude,
         longitude: pos.longitude,
       );
+      if (!mounted) return;
+      status(
+          'Última posición guardada a las ${TimeOfDay.now().format(context)}. No confirma que alguien la esté viendo.');
     } catch (_) {
-      /* best-effort: un fallo puntual no rompe la sesión */
+      status('No hemos podido actualizar tu posición. Reintentando…');
+    } finally {
+      _sendingLocation = false;
     }
   }
 
@@ -97,12 +116,15 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
     if (_busy) return;
     if (value) {
       final bool ok = await _confirmLocationConsent();
-      if (!ok) return;
+      if (!ok || !mounted) return;
       setState(() => _busy = true);
       try {
         await widget.service.startLiveLocation(widget.plan.id, consent: true);
         if (mounted) {
-          setState(() => _sharing = true);
+          setState(() {
+            _locationState = 'Esperando una ubicación confirmada…';
+            _sharing = true;
+          });
           _startLocationTimer();
         }
       } on SafeDateException catch (e) {
@@ -112,7 +134,9 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
       }
     } else {
       setState(() => _busy = true);
+      _revision++;
       _locTimer?.cancel();
+      _locationState = 'Envíos detenidos. Pendiente de confirmar el borrado.';
       try {
         await widget.service.stopLiveLocation(widget.plan.id);
         if (mounted) setState(() => _sharing = false);
@@ -244,7 +268,7 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
           const SizedBox(height: 16),
 
           // Ubicación en directo (opt-in, temporal).
-          if (flags.liveLocationActive && !kIsWeb) ...<Widget>[
+          if ((flags.liveLocationActive || _sharing) && !kIsWeb) ...<Widget>[
             Card(
               child: SwitchListTile(
                 value: _sharing,
@@ -255,8 +279,7 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
                         : context.colors.textMuted),
                 title: const Text('Compartir ubicación en directo'),
                 subtitle: Text(_sharing
-                    ? 'Compartiendo mientras esta pantalla esté abierta. Se '
-                        'borrará al pararla.'
+                    ? _locationState
                     : 'Temporal y sin historial. Solo con tu permiso.'),
               ),
             ),
@@ -271,8 +294,9 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
             const SizedBox(height: 8),
             _ActionTile(
               icon: Icons.phone_callback_outlined,
-              title: 'Pedir que me llamen',
-              subtitle: 'Deja constancia para tus contactos de confianza.',
+              title: 'Registrar que necesito una llamada',
+              subtitle:
+                  'Solo se guarda en tu cuenta. Llama a tu contacto directamente.',
               onTap: _busy
                   ? null
                   : () => _sendAlert('contact_me',
@@ -291,13 +315,13 @@ class _ActiveDateScreenState extends State<ActiveDateScreen> {
             const SizedBox(height: 8),
             _ActionTile(
               icon: Icons.notifications_active_outlined,
-              title: 'Alerta silenciosa',
-              subtitle: 'Sin confirmaciones llamativas. El match no lo ve.',
+              title: 'Registrar una incidencia',
+              subtitle: 'Solo para tu registro. No avisa a nadie.',
               danger: true,
               onTap: _busy
                   ? null
-                  : () =>
-                      _sendAlert('silent_alert', 'Alerta silenciosa enviada.'),
+                  : () => _sendAlert('silent_alert',
+                      'Registrada en Attra. Nadie ha recibido un aviso.'),
             ),
             const SizedBox(height: 16),
           ],

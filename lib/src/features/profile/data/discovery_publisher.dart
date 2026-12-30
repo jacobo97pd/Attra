@@ -122,10 +122,7 @@ class DiscoveryPublisher {
 
     // Rasgos del catálogo: se publican bajo su `field` si son utilizables y
     // visibles (los sensibles requieren visibleInProfile explícito).
-    // Además, los SENSIBLES con consentimiento useForFilters se publican en un
-    // mapa aparte `filterTraits` (para poder filtrar por ellos sin exponerlos
-    // si solo se quería matching).
-    final Map<String, dynamic> filterTraits = <String, dynamic>{};
+    // Los criterios privados se aplican en servidor.
     for (final ProfileTraitDefinition def in ProfileTraitsCatalog.all) {
       final Object? value = _map(userData[def.group])[def.field];
       if (!isUsableTraitValue(value)) continue;
@@ -133,11 +130,7 @@ class DiscoveryPublisher {
       if (fv.visibleInProfile) {
         out[def.field] = _clean(value);
       }
-      if (def.sensitive && fv.useForFilters && value is String) {
-        filterTraits[def.field] = value;
-      }
     }
-    if (filterTraits.isNotEmpty) out['filterTraits'] = filterTraits;
 
     // Prompts de perfil (pregunta+respuesta): públicos por diseño, solo los
     // activos y con campos mínimos (sin metadatos internos).
@@ -181,7 +174,12 @@ class DiscoveryPublisher {
     final Map<String, dynamic> verification = _map(userData['verification']);
     final String selfie =
         (verification['liveSelfiePublicPhotoUrl'] as String?)?.trim() ?? '';
-    if (selfie.isNotEmpty) out['verified'] = true;
+    final Map<String, dynamic> review = _map(userData['identityReview']);
+    if (selfie.isNotEmpty &&
+        review['status'] == 'approved' &&
+        review['photoUrl'] == selfie) {
+      out['verified'] = true;
+    }
 
     // Ubicación APROXIMADA (coords redondeadas ~1.1km) para distancia. NUNCA
     // exacta. Solo si el usuario tiene ubicación.
@@ -216,7 +214,11 @@ class DiscoveryPublisher {
     final double? lng = traveling
         ? (travelCentered ? travelLng : null)
         : _asDouble(location['longitude']);
-    if (lat != null && lng != null) {
+    if (settings['location.useForMatching'] != false &&
+        showCity &&
+        showDistance &&
+        lat != null &&
+        lng != null) {
       // Precisión: 'precise' redondea ~1.1km (2 decimales); 'approximate'
       // difumina a ~11km (1 decimal) para no revelar la zona exacta.
       final bool approx = (settings['location.precision'] ?? 'precise')

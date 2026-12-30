@@ -69,6 +69,7 @@ class SettingsController extends ChangeNotifier {
     'privacy.showDistance',
     'privacy.showActiveStatus',
     'location.showOnProfile',
+    'location.useForMatching',
     'location.precision',
   };
 
@@ -243,7 +244,15 @@ class SettingsController extends ChangeNotifier {
     _raw[def.key] = newValue;
     notifyListeners();
 
-    await _repository.patchValues(_uid, <String, Object?>{def.key: newValue});
+    try {
+      await _repository.patchValues(_uid, <String, Object?>{def.key: newValue});
+    } catch (_) {
+      if (_raw[def.key] == newValue) {
+        _raw[def.key] = previous;
+        notifyListeners();
+      }
+      rethrow;
+    }
     await _repository.recordAudit(
       uid: _uid,
       event: 'SETTING_CHANGED',

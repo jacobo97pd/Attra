@@ -142,7 +142,7 @@ test("banned, deleted, bots and unfinished onboarding get no card at all", () =>
 test("the card has the listing shape without geo or filter-only traits", () => {
   const { listing, card } = publicDocsFor("ana", ana(), false, AHORA);
   assert.ok(listing.geo, "el listado del feed sigue llevando geo aproximado");
-  assert.equal(listing.filterTraits.religion, "catholic");
+  assert.equal(listing.filterTraits, undefined, "filter-only traits stay server-side");
   assert.equal(card.displayName, "Ana");
   assert.equal(card.photoUrl, "https://example.test/ana.jpg");
   assert.equal(card.age, 31);

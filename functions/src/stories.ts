@@ -328,6 +328,13 @@ export const replyToStory = onCall(
     async (tx): Promise<StoryReplyResult> => {
     // Todas las lecturas primero: Firestore no admite leer despues de escribir
     // dentro de una transaccion.
+    const fresh = (await tx.get(col.stories.doc(storyId))).data();
+    const expiry = fresh?.expiresAt;
+    const until = expiry instanceof Date ? expiry.getTime() : expiry?.toMillis?.();
+    if (!fresh || fresh.ownerUid !== toUid || fresh.status !== "active" ||
+        (until != null && until <= Date.now())) {
+      throw new HttpsError("failed-precondition", "Historia no disponible.");
+    }
     const [chatSnap, ownerSnap, seedSnap, likeFwd, invSnap, entSnap, spend] =
       await Promise.all([
         tx.get(col.chats.doc(chatId)),
@@ -341,7 +348,7 @@ export const replyToStory = onCall(
 
     // Misma puerta que sendLike/sendAttra: baneado/borrado no es contactable.
     // Las stories de un usuario expulsado tardan en desaparecer del muro.
-    if (!isUserContactable(ownerSnap) && !seedSnap.exists) {
+    if (!isUserContactable(ownerSnap) || seedSnap.exists || ownerSnap.data()?.isBot === true) {
       throw new HttpsError(
         "failed-precondition",
         "Ese perfil no esta disponible.",
@@ -441,7 +448,7 @@ export const replyToStory = onCall(
     });
 
     const invActive =
-      invSnap.exists && (invSnap.data()?.status ?? "active") !== "rejected";
+      invSnap.exists && (invSnap.data()?.status ?? "active") === "active";
     if (invActive) {
       const refs = writeMatchAndChat(tx, {
         uidA: fromUid,

@@ -53,7 +53,9 @@ const IGNORED_LAST_TYPES = [
 export const sendPendingReplyNudges = onSchedule(
   { schedule: "every 6 hours", region: REGION },
   async () => {
-    if (!(await antiGhostingFlag("anti_ghosting_nudges_enabled", false))) {
+    // El piloto no envía recordatorios de mensajes pendientes.
+    const chatEnabled:boolean = false;
+    if (!chatEnabled || !(await antiGhostingFlag("anti_ghosting_nudges_enabled", false))) {
       console.log("[pendingReplyNudges] flag off; skip");
       return;
     }

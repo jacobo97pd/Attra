@@ -44,7 +44,7 @@ const Map<PlanCategory, List<String>> _keywords = <PlanCategory, List<String>>{
     'cafe',
     'cafeteria',
     'coffee',
-    'te',
+    'infusion',
     'chocolate',
     'tomar algo',
     'merendar'
@@ -93,6 +93,7 @@ const Map<PlanCategory, List<String>> _keywords = <PlanCategory, List<String>>{
   ],
   PlanCategory.cultura: <String>[
     'museo',
+    'museos',
     'expo',
     'exposicion',
     'arte',
@@ -123,7 +124,8 @@ const Map<PlanCategory, List<String>> _keywords = <PlanCategory, List<String>>{
 
 /// Normaliza texto para el matching: minúsculas + sin tildes.
 String _norm(String s) {
-  final String lower = s.toLowerCase();
+  final String lower = s.toLowerCase().replaceAllMapped(
+      RegExp(r'(^|[^a-záéíóú])té(?=$|[^a-záéíóú])'), (m) => '${m[1]}infusion');
   const Map<String, String> map = <String, String>{
     'á': 'a',
     'à': 'a',
@@ -185,12 +187,17 @@ class DatePlanRules {
     final String bText = bInterests.map(_norm).join(' ');
     final String chatText = chatMessages.map(_norm).join(' ');
 
+    bool containsPhrase(String value, String phrase) {
+      final clean = value.replaceAll(RegExp(r'[^a-z0-9ñ]+'), ' ').trim();
+      return ' $clean '.contains(' $phrase ');
+    }
+
     final Map<PlanCategory, int> score = <PlanCategory, int>{};
     for (final PlanCategory cat in PlanCategory.values) {
       final List<String> kws = _keywords[cat] ?? const <String>[];
-      final bool inA = kws.any((String k) => aText.contains(k));
-      final bool inB = kws.any((String k) => bText.contains(k));
-      final bool inChat = kws.any((String k) => chatText.contains(k));
+      final bool inA = kws.any((String k) => containsPhrase(aText, k));
+      final bool inB = kws.any((String k) => containsPhrase(bText, k));
+      final bool inChat = kws.any((String k) => containsPhrase(chatText, k));
       int s = 0;
       if (inA && inB) s += 3; // interés compartido explícito
       if (inChat) s += 2; // se ha hablado de ello

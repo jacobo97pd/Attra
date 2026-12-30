@@ -1,0 +1,39 @@
+Attra 1.0.98 · Voz y vídeo entre dos iPhone
+
+Usa dos iPhone con Safari, un ordenador con internet y dos adultos que acepten participar. No necesitas instalar Attra, TestFlight, Flutter ni crear cuentas para los participantes. Los dos iPhone pueden usar redes distintas. Haz primero la prueba de voz con auriculares y después prueba el vídeo.
+
+Lo que necesitas en el ordenador
+
+1. Instala Node.js 24 LTS (24.15 o posterior de esa rama) con npm desde https://nodejs.org/
+2. En https://cloud.livekit.io/ usa un proyecto de prueba sin grabación, egress ni agentes automáticos. Prepara la URL wss://…livekit.cloud y un par API key y API secret exclusivo para el piloto. Guarda las claves en tu gestor de contraseñas. No las envíes por chat.
+3. Necesitas acceso de despliegue a https://console.firebase.google.com/project/attra-database y a la base de Firestore denominada attra-database. Comprueba que las reglas deniegan el acceso directo a attraPilotPrivate y que dispones de Firebase Hosting y facturación habilitada para Functions. El asistente no cambia el plan. Firebase y LiveKit pueden cobrar por uso.
+4. Extrae el ZIP en una carpeta nueva. En Windows abre Probar-Attra.cmd. En macOS o Linux ejecuta sh probar.sh en esa carpeta. Se instalan las dependencias del archivo de bloqueo. Es normal que npm avise de que el servidor usa Node 22 en la nube y el instalador Node 24 en el equipo. Para validar solo los archivos y el generador de QR sin iniciar sesión, añade --check al comando.
+
+Activación
+
+Inicia sesión con la cuenta de Firebase que administra Attra si se solicita. Introduce los tres datos de LiveKit en el asistente local. Las claves ocultas se envían a Google Secret Manager mediante el CLI oficial. No escribas las claves en el código fuente, en los argumentos de la terminal ni en mensajes. Antes del despliegue tendrás que confirmarlo.
+
+Se publica un canal temporal de Hosting llamado attra-llamadas y dos funciones de la base de código attra-mobile-pilot en europe-west1. El sitio principal y el resto de funciones, usuarios, matches, reglas e historiales quedan sin modificar. El canal web es accesible para quien tenga su URL. El servidor exige las invitaciones para acceder a la prueba. Se configura ATTRA_PILOT_CONFIG y se permite encolar e invocar el cierre a la cuenta de ejecución predeterminada de Functions de segunda generación. El despliegue puede requerir activar las API de Cloud Functions, Cloud Build, Cloud Run, Artifact Registry, Secret Manager y Cloud Tasks.
+
+Cuando LiveKit responda, Firestore funcione y la tarea privada haya llegado, se abrirán los dos QR en tu equipo. Si el navegador no se abre, copia la dirección 127.0.0.1 que muestra la terminal en ese ordenador. Los QR son privados. No los compartas ni hagas capturas. No se crean con servicios externos.
+
+Cómo probar
+
+1. Escanea el QR 1 con Cámara del primer iPhone. Usa Safari y pulsa «Emparejar este iPhone». Haz lo mismo con el QR 2 en el segundo. Cada acceso queda ligado a la sesión de esa pestaña. Mantened ambos teléfonos desbloqueados y Safari en primer plano.
+2. Espera al aviso de emparejamiento. En el primer iPhone selecciona Voz, Ahora y Enviar propuesta. En el segundo acepta la propuesta. Pulsad Entrar en la llamada en ambos teléfonos y permitid el micrófono. Si aparece Escuchar llamada, tócalo para habilitar el audio.
+3. Comprobad que os oís en ambos sentidos, que silenciar y reactivar funciona y que solo dos aceptaciones añaden otros tres minutos. El contador arranca cuando ambos confirman la entrada, incluyendo la conexión y los permisos.
+4. Colgad. Elegid «Quiero repetir» los dos. Proponed Vídeo, aceptad, entrad y permitid la cámara. Probad apagar la cámara y reactivarla. Al cerrar, verificad que deja de captarse audio y vídeo.
+5. Al final probad la decisión negativa o el bloqueo. Esto cierra la conexión. Denunciar guarda solo el motivo para el administrador temporal y cierra la sesión. No es una denuncia a un equipo de moderación. No hay grabación solicitada por Attra ni se intercambian números.
+
+Si algo falla
+
+• Sin QR, revisa los permisos para el proyecto, la base con nombre, la URL y las claves de LiveKit, la cola attraPilotClose y los registros de Cloud Functions. La cuenta de ejecución necesita acceso a Firestore, poder encolar la tarea, usar la identidad de invocación e invocar el servicio de cierre. No hagas público attraPilotClose.
+• Si Safari no deja entrar, verifica los permisos de cámara y micrófono del sitio y la conexión. Vuelve a la misma pestaña. No uses un navegador integrado en otra aplicación ni cambies a navegación privada durante la prueba.
+• Si una pestaña se ha cerrado definitivamente o alguien ha utilizado su enlace, no se puede recuperar ese asiento en otra sesión. Cierra la llamada en ambos móviles y vuelve a ejecutar el asistente para generar otra pareja. Un nuevo despliegue reemplaza el piloto anterior. Evita cambiar la configuración durante una llamada.
+• Si quieres compartir un error, transcribe solo el código y el paso. No envíes claves, enlaces, QR ni registros completos.
+
+Al terminar
+
+Cuelga en los iPhone y cierra el visor con Ctrl+C. El visor no controla la sesión. Las invitaciones caducan dos horas después de confirmar el despliegue. El canal temporal caduca dos horas después de publicarse. El servidor programa la limpieza del documento de attraPilotPrivate al vencer el acceso. Comprueba que la cola ha terminado correctamente y revisa posibles documentos residuales si hubo un fallo. La caducidad no elimina las funciones ni el secreto. Revoca la clave exclusiva del piloto en LiveKit cuando acabes. Cuando se hayan completado las tareas, si no vas a repetir la prueba, retira solo attraPilot y attraPilotClose, su cola y ATTRA_PILOT_CONFIG desde las consolas correspondientes. Comprueba los recursos y el consumo de la prueba.
+
+Este paquete incluye Flutter Web compilado, el servidor del piloto y el instalador. Es una prueba aislada de emparejamiento, permisos, voz y vídeo en Safari. No valida notificaciones en segundo plano, binarios nativos, autenticación de perfiles ni todo el recorrido de producción.

@@ -1,9 +1,6 @@
 /**
- * C31 (reglas): las sesiones de Attra Spark solo se escriben en un match
- * ACTIVO. applyBlock deja matches/{par} con `users` y status 'blocked' aunque
- * nunca hubiera match, y las reglas solo miraban la pertenencia: el BLOQUEADO
- * podia crear un reto (push a quien le bloqueo) o cerrar una sesion con texto
- * propio.
+ * Piloto de llamadas. Ni siquiera las parejas activas pueden abrir Spark,
+ * leer texto antiguo o modificar directamente la sala o los votos.
  *
  * Necesita el EMULADOR de Firestore; sin el, se salta (la suite normal
  * `node --test test/*.test.js` no depende de Java ni de la CLI). Desde la raiz:
@@ -106,13 +103,43 @@ beforeEach(async () => {
   );
 });
 
-test("a participant of an ACTIVE match can still create and play a session", { skip }, async () => {
+test("an active match cannot use the retired Spark channel", { skip }, async () => {
   await seedMatch("active");
-  assert.equal(await write(B, SESSION, waiting), 200);
+  assert.equal(await write(B, SESSION, waiting), 403);
+  assert.equal(await write("owner", SESSION, waiting), 200);
   assert.equal(
     await write(A, SESSION, { ...waiting, status: "active", currentRound: 1 }),
-    200
+    403
   );
+});
+
+async function readAs(uid, path) {
+  const res = await fetch(`${DOCS}/${path}`, {
+    headers: { Authorization: `Bearer ${idToken(uid)}` },
+  });
+  return res.status;
+}
+
+test("el match es visible para sus participantes y la decisión privada queda en el servidor", { skip }, async () => {
+  await seedMatch("active");
+  const path = `attraCalls/${PAIR}`;
+  assert.equal(await write("owner", path, { votes: [{ uid: A, yes: true }] }), 200);
+  for (const uid of [A, B, "uid_c"]) {
+    assert.equal(await readAs(uid, `matches/${PAIR}`), uid === "uid_c" ? 403 : 200);
+    assert.equal(await readAs(uid, path), 403);
+    assert.equal(await write(uid, path, { phase: "active", ready: [A, B] }), 403);
+  }
+});
+
+test("ni mensajes, ni previsualizaciones, ni sesiones anteriores quedan expuestos", { skip }, async () => {
+  await seedMatch("active");
+  for (const path of [`chats/${PAIR}`, `chats/${PAIR}/messages/legacy`, SESSION]) {
+    assert.equal(await write("owner", path, { users: [A, B], lastMessage: "old" }), 200);
+    for (const uid of [A, B, "uid_c"]) {
+      assert.equal(await readAs(uid, path), 403);
+      assert.equal(await write(uid, path, { text: "new" }), 403);
+    }
+  }
 });
 
 test("the blocked person cannot create a challenge on the blocked pair", { skip }, async () => {
@@ -129,7 +156,7 @@ test("unmatched and closed pairs cannot create sessions either", { skip }, async
 
 test("a running session freezes once the pair is blocked", { skip }, async () => {
   await seedMatch("active");
-  assert.equal(await write(B, SESSION, waiting), 200);
+  assert.equal(await write("owner", SESSION, waiting), 200);
   await seedMatch("blocked");
   assert.equal(
     await write(B, SESSION, {

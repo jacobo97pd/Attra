@@ -145,8 +145,7 @@ void main() {
       expect(out.containsKey('ethnicity'), isFalse);
     });
 
-    test('etnicidad va a filterTraits SOLO con consentimiento useForFilters',
-        () {
+    test('solo el servidor puede aplicar el filtro privado', () {
       // Sin consentimiento de filtros => no filtrable.
       final Map<String, dynamic> sinConsent = DiscoveryPublisher.buildPayload(
         'u1',
@@ -154,7 +153,7 @@ void main() {
       );
       expect(sinConsent.containsKey('filterTraits'), isFalse);
 
-      // Con useForFilters => entra en filterTraits.
+      // Autorizar el filtro no publica el valor.
       final Map<String, dynamic> conConsent = DiscoveryPublisher.buildPayload(
         'u1',
         baseUser(
@@ -168,9 +167,7 @@ void main() {
           },
         ),
       );
-      final Map<String, dynamic> ft =
-          (conConsent['filterTraits'] as Map).cast<String, dynamic>();
-      expect(ft['ethnicity'], 'hispanic_latino');
+      expect(conConsent.containsKey('filterTraits'), isFalse);
       // useForFilters NO implica mostrarlo en el perfil.
       expect(conConsent.containsKey('ethnicity'), isFalse);
     });
@@ -190,7 +187,7 @@ void main() {
           (out['geo'] as Map).cast<String, dynamic>();
       expect(geo['lat'], 40.42); // redondeado a 2 decimales
       expect(geo['lng'], -3.70);
-      expect(out['verified'], true);
+      expect(out['verified'], isNot(true));
     });
 
     test('perfil antiguo sin traits ni visibility no rompe', () {

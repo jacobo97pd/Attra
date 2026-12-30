@@ -30,6 +30,8 @@ class AppUser {
     this.locationUpdatedAt,
     this.locationMeasuredAt,
     this.locationPermissionStatus = 'unknown',
+    this.useLocationForMatching = true,
+    this.identityApproved = false,
     this.placeLatitude,
     this.placeLongitude,
     this.countryName = '',
@@ -168,6 +170,8 @@ class AppUser {
   /// Estado del permiso guardado (`location.permissionStatus`): 'granted',
   /// 'denied', 'denied_forever', 'service_disabled' o 'unknown'.
   final String locationPermissionStatus;
+  final bool useLocationForMatching;
+  final bool identityApproved;
 
   /// Dónde se resolvió por última vez la ciudad/país (`location.placeLat/Lng`).
   /// Si las coordenadas se alejan de este punto es que el último intento del
@@ -339,6 +343,14 @@ class AppUser {
       aiVisualEnabled: _asBool(data['aiVisualEnabled']),
       gender: (profile['gender'] as String?) ?? '',
       interestedIn: _asStringList(preferences['interestedIn']),
+      identityApproved:
+          _asMap(data['identityReview'])['status'] == 'approved' &&
+              (_asMap(data['identityReview'])['photoUrl'] ?? '')
+                  .toString()
+                  .isNotEmpty &&
+              _asMap(data['identityReview'])['photoUrl'] ==
+                  _asMap(data['verification'])['liveSelfiePublicPhotoUrl'],
+      useLocationForMatching: settings['location.useForMatching'] != false,
       latitude: _asDouble(location['latitude']),
       longitude: _asDouble(location['longitude']),
       locationUpdatedAt: _asEpochDate(location['updatedAt']),

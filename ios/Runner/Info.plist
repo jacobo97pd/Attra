@@ -61,13 +61,13 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Attra necesita acceso a la camara para capturar tu selfie en vivo obligatoria.</string>
+	<string>Attra usa la cámara para verificar tu selfie y para las videollamadas que aceptes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Attra puede necesitar acceso a fotos para gestionar imagenes de perfil.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Attra puede guardar contenido que generes o selecciones para tu perfil.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Attra necesita acceso al microfono para grabar notas de voz y, si eliges la configuracion rapida, crear con IA un borrador de perfil que revisaras antes de publicarlo.</string>
+	<string>Attra usa el micrófono para las llamadas que aceptes, tus notas de voz y, si eliges la configuración rápida, un borrador de perfil con IA que podrás revisar.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Attra usa tu ubicacion aproximada para mostrarte perfiles cercanos segun tu radio de busqueda.</string>
 	<key>NSFaceIDUsageDescription</key>

@@ -31,10 +31,10 @@ class ChallengeInsight {
   final String suggestedDateIdea;
 }
 
-/// Compatibility explanation: a headline score + human reasons.
+/// Señales compartidas que se pueden explicar en el perfil.
 class CompatibilityResult {
   const CompatibilityResult({required this.score, required this.reasons});
-  final int score; // 0..100
+  final int score; // número de coincidencias
   final List<String> reasons;
 }
 
@@ -218,8 +218,7 @@ class ConnectionSamples {
     );
   }
 
-  /// Compatibility explanation from two interest lists (falls back to a safe
-  /// placeholder when data is thin). Never returns just a number.
+  /// Cuenta únicamente coincidencias observables.
   static CompatibilityResult compatibility({
     List<String> myInterests = const <String>[],
     List<String> theirInterests = const <String>[],
@@ -230,47 +229,31 @@ class ConnectionSamples {
     final Set<String> b = _norm(theirInterests);
     final Set<String> shared = a.intersection(b);
 
-    final List<String> reasons = <String>[];
-    if (shared.isNotEmpty) {
-      reasons.add('Shared interests: ${shared.take(3).join(', ')}');
-    } else {
-      reasons.add('Complementary interests that spark curiosity');
-    }
-    reasons.add('You both communicate in a similar way, open and expressive');
-    if (myIntent.isNotEmpty &&
-        theirIntent.isNotEmpty &&
-        myIntent.toLowerCase() == theirIntent.toLowerCase()) {
-      reasons.add('You’re looking for the same kind of connection');
-    } else {
-      reasons.add('Compatible date preferences (relaxed, low-pressure plans)');
-    }
-    reasons.add('A similar sense of humor, playful and easy to banter with');
-    reasons.add('Good response balance in early conversations');
-
-    // Deterministic score: base + overlap bonus.
-    final int overlap = shared.length;
-    int score = 68 + (overlap * 6);
-    if (a.isNotEmpty && b.isNotEmpty) score += 4;
-    score = score.clamp(62, 95);
-
-    return CompatibilityResult(
-        score: score, reasons: reasons.take(5).toList(growable: false));
+    final commonIntent = myIntent.trim().isNotEmpty &&
+        myIntent.trim().toLowerCase() == theirIntent.trim().toLowerCase();
+    final reasons = <String>[
+      for (final interest in shared) 'Interés en común · $interest',
+      if (commonIntent) 'Buscáis el mismo tipo de relación',
+    ];
+    // Recuento de señales declarado por ambos. No predice compatibilidad.
+    return CompatibilityResult(score: reasons.length, reasons: reasons);
   }
 
   /// Deterministic first-date ideas (3 + a clearly low-pressure option).
   static List<DateIdea> dateIdeas() => const <DateIdea>[
         DateIdea(
-          title: 'Coffee walk',
-          detail: '45 minutes, somewhere green. Easy to talk while you move.',
+          title: 'Un café y un paseo',
+          detail: 'Un café para llevar y una vuelta por el parque.',
           lowPressure: true,
         ),
         DateIdea(
-          title: 'Casual tapas after work',
-          detail: 'Low-key, share a few small plates, no big commitment.',
+          title: 'Unas tapas',
+          detail: 'Elegid un sitio tranquilo y compartid algunas tapas.',
         ),
         DateIdea(
-          title: 'Sunday morning walk',
-          detail: 'Daylight, relaxed, and a natural, easy exit if needed.',
+          title: 'Paseo el domingo',
+          detail:
+              'Quedad de día en un lugar público que os venga bien a ambos.',
           lowPressure: true,
         ),
       ];
@@ -278,8 +261,7 @@ class ConnectionSamples {
   /// A short, warm message to propose a date.
   static String dateProposalMessage(String name) {
     final String who = name.trim().isEmpty ? '' : ' $name';
-    return 'Hey$who, I’ve really enjoyed this. Fancy a relaxed coffee walk '
-        'sometime this week? No pressure, just an easy hello in person 🙂';
+    return 'Hola$who, ¿te apetece tomar un café y dar un paseo esta semana?';
   }
 
   /// Rule-based anti-ghosting coach read-out from simple conversation signals.

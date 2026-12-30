@@ -1,3 +1,4 @@
+import '../../chat/presentation/chats_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,15 +9,13 @@ import '../../../theme/attra_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../widgets/attra_mercury.dart';
 import '../../../widgets/attra_badges.dart';
-import '../../../widgets/attra_image.dart';
+import '../../../widgets/attra_violet.dart';
 import '../../chat/data/chat_service.dart';
-import '../../chat/presentation/chat_detail_screen.dart';
 import '../../profile/data/profile_summary_repository.dart';
 import '../../profile/domain/profile_state.dart';
 import '../../profile/domain/profile_summary.dart';
 import '../../profile/presentation/profile_view_screen.dart';
 import '../../spark/data/spark_service.dart';
-import '../../spark/presentation/spark_game_screen.dart';
 import '../data/match_service.dart';
 import '../domain/like.dart';
 import '../domain/match_flow_result.dart';
@@ -27,7 +26,7 @@ import '../../../widgets/attra_alive.dart';
 /// Centro de conexiones con tres bandejas inequívocas:
 ///  - Recibidos: personas que han dado like al usuario.
 ///  - Enviados: likes del usuario que siguen pendientes de respuesta.
-///  - Matches: conexiones mutuas con acceso al chat y Attra Spark.
+///  - Matches: conexiones mutuas para proponer una llamada.
 ///
 /// Ver TODAS las personas que te han dado like es la ventaja nº1 de Attra Plus
 /// ([canSeeAllLikes]): el paywall la vende, así que aquí se aplica de verdad.
@@ -35,7 +34,9 @@ import '../../../widgets/attra_alive.dart';
 /// porcentaje de compatibilidad sigue siendo una mejora Pro
 /// ([showCompatibility]).
 class LikesReceivedScreen extends StatefulWidget {
+  final ChatsScreen? conversations;
   const LikesReceivedScreen({
+    this.conversations,
     super.key,
     required this.currentUid,
     required this.matchService,
@@ -188,23 +189,19 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
     super.dispose();
   }
 
-  Future<void> _respond(BuildContext context, Like like) async {
+  // El like recíproco retira la tarjeta de la lista antes de que termine el
+  // Future. La navegación debe depender de la pantalla, no de esa tarjeta.
+  Future<void> _respond(Like like) async {
     try {
       final MatchFlowResult result =
           await widget.matchService.sendLike(like.fromUid);
-      if (!context.mounted) return;
+      if (!mounted) return;
       switch (result.outcome) {
         case MatchOutcome.matched:
           final ProfileSummary other =
               await widget.summaries.fetch(like.fromUid);
-          if (!context.mounted) return;
-          final String chatId = result.chatId ?? '';
-          // Si respondió con un comentario, abrimos directamente la
-          // conversación: allí ya aparece su contexto original.
-          if (like.hasComment && chatId.isNotEmpty) {
-            _openChat(context, chatId, other);
-            return;
-          }
+          if (!mounted) return;
+          final String matchId = result.matchId ?? result.chatId ?? '';
           await showMatchCreatedDialog(
             context,
             name: other.displayName,
@@ -212,19 +209,9 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
             hasAttra: like.type.isAttra,
             currentUserPhotoUrl: widget.currentUserPhotoUrl,
             sharedInterests: _sharedInterests(other.interests),
-            originComment: like.commentText,
-            originPhotoUrl: like.targetPhotoUrlSnapshot,
-            originType: like.targetType,
-            onOpenChat: () => _openChat(context, chatId, other),
-            onSendFirstMessage: chatId.isEmpty
+            onOpenChat: matchId.isEmpty || widget.conversations == null
                 ? null
-                : (String text) =>
-                    widget.chatService.sendMessage(chatId: chatId, text: text),
-            onPlaySpark: (widget.sparkEnabled &&
-                    widget.sparkService != null &&
-                    chatId.isNotEmpty)
-                ? () => _playSpark(context, chatId, like.fromUid, other)
-                : null,
+                : () => _proposeCall(context, matchId, other),
           );
           return;
         case MatchOutcome.liked:
@@ -234,23 +221,24 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
           _showFeedback(context, 'Ya habías enviado un like a esta persona.');
           return;
         case MatchOutcome.limitReached:
-          _showFeedback(context, 'Has alcanzado tu límite de likes de hoy.');
+          _showFeedback(
+              context, 'Has alcanzado el límite de likes de hoy (25).');
           return;
         case MatchOutcome.blocked:
           _showFeedback(context, 'No puedes interactuar con este perfil.');
           return;
         case MatchOutcome.insufficientAttras:
-          _showFeedback(context, 'No tienes Attras suficientes.');
+          _showFeedback(context, 'Ya usaste tu Super Like semanal');
           return;
         case MatchOutcome.error:
           _showFeedback(context, 'No se pudo enviar el like.');
           return;
       }
     } on MatchServiceException catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       _showFeedback(context, e.message);
     } on Exception {
-      if (!context.mounted) return;
+      if (!mounted) return;
       _showFeedback(context, 'No se pudo enviar el like.');
     }
   }
@@ -261,49 +249,10 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Invita a Attra Spark y abre la sala. Al terminar/salir, ofrece el chat.
-  Future<void> _playSpark(BuildContext context, String matchId, String otherUid,
-      ProfileSummary other) async {
-    final SparkService? spark = widget.sparkService;
-    if (spark == null) return;
-    try {
-      final String sessionId = await spark.invite(
-        matchId: matchId,
-        hostUid: widget.currentUid,
-        guestUid: otherUid,
-      );
-      if (!context.mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => SparkGameScreen(
-          service: spark,
-          matchId: matchId,
-          sessionId: sessionId,
-          currentUid: widget.currentUid,
-          otherName: other.displayName,
-          onOpenChat: () => _openChat(context, matchId, other),
-        ),
-      ));
-    } on Exception {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo iniciar Attra Spark.')),
-        );
-      }
-    }
-  }
-
-  void _openChat(BuildContext context, String chatId, ProfileSummary other) {
-    if (chatId.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ChatDetailScreen(
-        onOpenUpgrade: widget.onUpgrade,
-        chatId: chatId,
-        currentUid: widget.currentUid,
-        other: other,
-        chatService: widget.chatService,
-        matchService: widget.matchService,
-      ),
-    ));
+  void _proposeCall(
+      BuildContext context, String matchId, ProfileSummary other) {
+    if (!mounted || !context.mounted || matchId.isEmpty) return;
+    widget.conversations?.openThread(context, matchId, other);
   }
 
   /// Abre en solo lectura el perfil asociado a una conexión.
@@ -360,16 +309,12 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
         .toList(growable: false);
   }
 
-  /// % de compatibilidad HONESTO: usa la señal del backend si existe; si no,
-  /// estima afinidad por intereses compartidos (datos reales, no biométricos).
-  /// Devuelve null si no hay base para mostrarlo (no se inventa un número).
-  int? _compatibilityPct(ProfileSummary other, {double? score}) {
-    if (score != null) {
-      return (score.clamp(0, 1) * 100).round();
-    }
-    final List<String> shared = _sharedInterests(other.interests);
-    if (shared.isEmpty) return null;
-    return (70 + shared.length * 7).clamp(70, 98);
+  int? _sharedCount(ProfileSummary other) {
+    final count = _sharedInterests(other.interests)
+        .map((e) => e.toLowerCase())
+        .toSet()
+        .length;
+    return count == 0 ? null : count;
   }
 
   SliverGridDelegateWithFixedCrossAxisCount _gridDelegateFor(double width) {
@@ -381,7 +326,7 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
       crossAxisCount: columns,
       crossAxisSpacing: gap,
       mainAxisSpacing: gap,
-      mainAxisExtent: tileWidth * 4 / 3 + 260 * scale,
+      mainAxisExtent: tileWidth * .90 + 235 * scale,
     );
   }
 
@@ -431,17 +376,25 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
     return CustomScrollView(
       slivers: <Widget>[
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
-          sliver: SliverToBoxAdapter(
-            child: Text(
-              '${likes.length} ${likes.length == 1 ? "persona quiere" : "personas quieren"} conocerte',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: context.colors.textSecondary,
-                  ),
-            ),
-          ),
-        ),
+            padding: const EdgeInsets.all(12),
+            sliver: SliverToBoxAdapter(
+                child: Center(
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 338),
+                            child: _LikeGridCard(
+                              like: likes.first,
+                              summaries: widget.summaries,
+                              showCompatibility: widget.showCompatibility,
+                              compatibilityOf: (ProfileSummary s) =>
+                                  _sharedCount(s),
+                              onRespond: () => _respond(likes.first),
+                              onDiscard: () => _discard(context, likes.first),
+                              onTap: widget.loadProfile == null
+                                  ? null
+                                  : () => _openProfile(likes.first.fromUid),
+                            )))))),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
@@ -451,9 +404,9 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
                 gridDelegate: _gridDelegateFor(constraints.crossAxisExtent),
                 delegate: SliverChildBuilderDelegate(
                   (BuildContext context, int i) {
-                    final Like like = likes[i];
+                    final Like like = likes[i + 1];
                     // Ventaja Plus: sin plan solo se revela el primero.
-                    final bool locked = !widget.canSeeAllLikes && i > 0;
+                    final bool locked = !widget.canSeeAllLikes;
                     if (locked) {
                       return _LockedLikeCard(onUpgrade: widget.onUpgrade);
                     }
@@ -461,16 +414,15 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
                       like: like,
                       summaries: widget.summaries,
                       showCompatibility: widget.showCompatibility,
-                      compatibilityOf: (ProfileSummary s) =>
-                          _compatibilityPct(s, score: like.compatibilityScore),
-                      onRespond: () => _respond(context, like),
+                      compatibilityOf: (ProfileSummary s) => _sharedCount(s),
+                      onRespond: () => _respond(like),
                       onDiscard: () => _discard(context, like),
                       onTap: widget.loadProfile == null
                           ? null
                           : () => _openProfile(like.fromUid),
                     );
                   },
-                  childCount: likes.length,
+                  childCount: likes.length - 1,
                 ),
               );
             },
@@ -576,7 +528,7 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
         piece: MercuryPiece.atraccion,
         title: 'Aún no hay match',
         subtitle:
-            'Cuando os gustéis mutuamente, aparecerá aquí para empezar a chatear.',
+            'Cuando os gustéis, podréis acordar una llamada de voz o vídeo.',
       );
     }
     return CustomScrollView(
@@ -592,19 +544,17 @@ class _LikesReceivedScreenState extends State<LikesReceivedScreen>
                   (BuildContext context, int i) {
                     final UserMatch m = matches[i];
                     final String otherUid = m.otherUid(widget.currentUid);
-                    final String chatId = m.chatId ?? m.id;
                     return _MatchGridCard(
                       uid: otherUid,
                       summaries: widget.summaries,
                       hasAttra: m.hasAttra,
                       showCompatibility: widget.showCompatibility,
-                      compatibilityOf: (ProfileSummary s) =>
-                          _compatibilityPct(s),
+                      compatibilityOf: (ProfileSummary s) => _sharedCount(s),
                       onTap: () async {
                         final ProfileSummary other =
                             await widget.summaries.fetch(otherUid);
                         if (!context.mounted) return;
-                        _openChat(context, chatId, other);
+                        _proposeCall(context, m.id, other);
                       },
                     );
                   },
@@ -637,25 +587,30 @@ class _LikesTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool compact = constraints.maxWidth < 430;
+        final bool compact = constraints.maxWidth < 380;
+        final double textSize = MediaQuery.textScalerOf(context).scale(14);
+        final scroll = constraints.maxWidth < textSize * 25;
         return TabBar(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           controller: controller,
-          isScrollable: false,
-          labelPadding: EdgeInsets.symmetric(horizontal: compact ? 4 : 12),
-          indicatorColor: context.colors.accent,
-          indicatorWeight: 2.5,
-          indicatorSize: TabBarIndicatorSize.label,
-          labelColor: context.colors.accent,
+          isScrollable: scroll,
+          tabAlignment: scroll ? TabAlignment.start : TabAlignment.fill,
+          labelPadding: EdgeInsets.symmetric(horizontal: scroll ? 14 : 4),
+          indicator: BoxDecoration(
+              color: context.colors.accent,
+              borderRadius: BorderRadius.circular(40)),
+          indicatorSize: TabBarIndicatorSize.tab,
+          labelColor: context.colors.onAccent,
           unselectedLabelColor: context.colors.textSecondary,
           labelStyle: TextStyle(
             fontWeight: FontWeight.w800,
-            fontSize: compact ? 12 : 14,
+            fontSize: compact ? 13 : 15,
           ),
           unselectedLabelStyle: TextStyle(
             fontWeight: FontWeight.w600,
-            fontSize: compact ? 12 : 14,
+            fontSize: compact ? 13 : 15,
           ),
-          dividerColor: context.colors.surfaceLine,
+          dividerColor: Colors.transparent,
           tabs: <Widget>[
             Tab(
               child: _TabTitle(
@@ -692,7 +647,7 @@ class _TabTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.max,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Flexible(
           child: Text(
@@ -704,15 +659,15 @@ class _TabTitle extends StatelessWidget {
         if (count > 0) ...<Widget>[
           const SizedBox(width: 5),
           Container(
-            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            alignment: Alignment.center,
+            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
             decoration: BoxDecoration(
               color: context.colors.accent,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               '$count',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: context.colors.onAccent,
                 fontSize: 10.5,
@@ -752,7 +707,7 @@ class _LikeGridCard extends StatelessWidget {
     if (like.type.isAttra) {
       return (
         icon: Icons.star_rounded,
-        text: 'Te envió un Attra',
+        text: 'Te envió un Super Like',
         color: AppColors.gold
       );
     }
@@ -765,15 +720,15 @@ class _LikeGridCard extends StatelessWidget {
     }
     if (like.isPromptTarget) {
       return (
-        icon: Icons.chat_bubble_rounded,
-        text: 'Respondió a tu pregunta',
+        icon: Icons.favorite_border_rounded,
+        text: 'Le gusta tu respuesta',
         color: context.colors.accent
       );
     }
     if (like.isPhotoTarget) {
       return (
         icon: Icons.photo_rounded,
-        text: 'Respondió a tu foto',
+        text: 'Le gusta tu foto',
         color: context.colors.accent
       );
     }
@@ -794,9 +749,8 @@ class _LikeGridCard extends StatelessWidget {
             : like.senderIsPlus
                 ? AttraBadgeKind.plus
                 : null;
-    final String? photoTargetUrl =
-        like.isPhotoTarget ? like.targetPhotoUrlSnapshot : null;
-
+    // En Recibidos la foto que le gustó es tuya. La portada identifica
+    // siempre a quien envió el like y evita mostrar tu foto con su nombre.
     return FutureBuilder<ProfileSummary>(
       future: summaries.fetch(like.fromUid),
       initialData: summaries.peek(like.fromUid),
@@ -804,14 +758,13 @@ class _LikeGridCard extends StatelessWidget {
         final ProfileSummary s = snap.data ?? ProfileSummary.unknown;
         final int? pct = showCompatibility ? compatibilityOf(s) : null;
         return _ProfileCardShell(
-          photoUrl: photoTargetUrl ?? s.photoUrl,
+          photoUrl: s.photoUrl,
           name: s.displayName,
           verified: s.verified,
           age: s.age,
           headline: s.headline,
           location: s.location,
           compatibility: pct,
-          comment: like.commentText,
           topBadge: (action.icon, action.text, action.color),
           premiumBadge: premiumBadge,
           onTap: onTap,
@@ -838,7 +791,7 @@ class _SentLikeGridCard extends StatelessWidget {
     if (like.type.isAttra) {
       return (
         icon: Icons.star_rounded,
-        text: 'Attra enviado',
+        text: 'Super Like enviado',
         color: AppColors.gold,
       );
     }
@@ -851,7 +804,7 @@ class _SentLikeGridCard extends StatelessWidget {
     }
     if (like.isPromptTarget) {
       return (
-        icon: Icons.chat_bubble_rounded,
+        icon: Icons.favorite_border_rounded,
         text: 'Respuesta enviada',
         color: context.colors.accent,
       );
@@ -888,7 +841,6 @@ class _SentLikeGridCard extends StatelessWidget {
           headline: summary.headline,
           location: summary.location,
           compatibility: null,
-          comment: like.commentText,
           topBadge: (action.icon, action.text, action.color),
           premiumBadge: null,
           onTap: onTap,
@@ -899,7 +851,7 @@ class _SentLikeGridCard extends StatelessWidget {
   }
 }
 
-/// Tarjeta de match mutuo: foto clara, tap → chat.
+/// Tarjeta de match mutuo con acceso a la propuesta de llamada.
 class _MatchGridCard extends StatelessWidget {
   const _MatchGridCard({
     required this.uid,
@@ -934,11 +886,11 @@ class _MatchGridCard extends StatelessWidget {
           location: s.location,
           compatibility: pct,
           topBadge: hasAttra
-              ? (Icons.star_rounded, 'Match con Attra', AppColors.gold)
+              ? (Icons.star_rounded, 'Match con Super Like', AppColors.gold)
               : (Icons.favorite_rounded, 'Es match', context.colors.accent),
           premiumBadge: null,
           onTap: onTap,
-          footer: const _ChatFooter(),
+          footer: const _CallFooter(),
         );
       },
     );
@@ -959,7 +911,6 @@ class _ProfileCardShell extends StatelessWidget {
     required this.premiumBadge,
     required this.footer,
     required this.onTap,
-    this.comment,
   });
 
   final String photoUrl;
@@ -970,21 +921,19 @@ class _ProfileCardShell extends StatelessWidget {
   final String location;
   final int? compatibility;
 
-  /// Comentario que dejó la persona junto al like (si lo hay).
-  final String? comment;
   final (IconData, String, Color) topBadge;
   final AttraBadgeKind? premiumBadge;
   final Widget footer;
   final VoidCallback? onTap;
 
-  bool get _hasComment => (comment ?? '').trim().isNotEmpty;
-
   String _compactBadgeText(String text) {
     final String raw = text.toLowerCase();
-    if (raw.contains('pregunta')) return 'Pregunta';
+    if (raw.contains('pregunta') || raw.contains('respuesta')) {
+      return 'Pregunta';
+    }
     if (raw.contains('foto')) return 'Foto';
     if (raw.contains('story')) return 'Story';
-    if (raw.contains('attra')) return 'Attra';
+    if (raw.contains('super like')) return 'Super Like';
     if (raw.contains('match')) return 'Match';
     if (raw.contains('like')) return 'Like';
     return text;
@@ -999,89 +948,95 @@ class _ProfileCardShell extends StatelessWidget {
         compactBadges ? _compactBadgeText(topBadge.$2) : topBadge.$2;
     return Material(
       color: context.colors.surface,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+      borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
           onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(child: AttraImage(url: photoUrl, fallbackInitial: name)),
-              Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Wrap(spacing: 6, runSpacing: 6, children: <Widget>[
-                        AttraLabel(
-                            label: badgeText, icon: topBadge.$1, compact: true),
-                        if (premiumBadge != null)
-                          AttraPremiumBadge(premiumBadge!, compact: true),
-                        if (compatibility != null)
-                          _CompatibilityChip(
-                              pct: compatibility!, compact: compactBadges),
-                      ]),
-                      const SizedBox(height: 12),
-                      Row(children: <Widget>[
-                        Expanded(
-                            child: Text(nameLine,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleMedium)),
-                        if (verified) ...<Widget>[
-                          const SizedBox(width: 5),
-                          Icon(Icons.verified_rounded,
-                              size: 16, color: context.colors.textSecondary)
-                        ],
-                      ]),
-                      if (headline.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 4),
-                        Text(headline,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall),
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Positioned.fill(child: VioletPhoto(photoUrl, name)),
+              Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                const SizedBox(height: 76),
+                Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(12, 32, 12, 12),
+                    decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Color(0xAA0D0C13),
+                        Color(0xE80D0C13)
                       ],
-                      if (location.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 4),
-                        Text(location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall),
-                      ],
-                      if (_hasComment) ...<Widget>[
+                      stops: [0, .57, 1],
+                    )),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Wrap(spacing: 6, runSpacing: 6, children: <Widget>[
+                          AttraLabel(
+                              label: badgeText,
+                              icon: topBadge.$1,
+                              compact: true),
+                          if (premiumBadge != null)
+                            AttraPremiumBadge(premiumBadge!, compact: true),
+                          if (compatibility != null)
+                            _CompatibilityChip(
+                                pct: compatibility!, compact: compactBadges),
+                        ]),
                         const SizedBox(height: 12),
-                        _CommentBubble(text: comment!.trim()),
+                        Row(children: <Widget>[
+                          Flexible(
+                              child: LayoutBuilder(
+                                  builder: (context, box) => Text(nameLine,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.titleMedium?.copyWith(
+                                          color: Colors.white,
+                                          fontSize:
+                                              box.maxWidth >= 240 ? 29 : 21,
+                                          height: 1.15,
+                                          letterSpacing: -.55,
+                                          fontWeight: FontWeight.w900)))),
+                          if (verified) ...<Widget>[
+                            const SizedBox(width: 5),
+                            const Icon(Icons.verified_rounded,
+                                semanticLabel: 'Perfil verificado',
+                                size: 19,
+                                color: violet)
+                          ],
+                        ]),
+                        if (headline.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 4),
+                          Text(headline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall
+                                  ?.copyWith(color: Colors.white)),
+                        ],
+                        if (location.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 4),
+                          Text(location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall
+                                  ?.copyWith(color: Colors.white)),
+                        ],
+                        const SizedBox(height: 12),
+                        footer,
                       ],
-                      const SizedBox(height: 12),
-                      footer,
-                    ],
-                  )),
+                    )),
+              ]),
             ],
           )),
     );
   }
 }
 
-/// Burbuja con el comentario que dejó la persona junto a su like.
-class _CommentBubble extends StatelessWidget {
-  const _CommentBubble({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context)
-            .textTheme
-            .bodySmall
-            ?.copyWith(color: context.colors.textPrimary));
-  }
-}
-
-/// Chip "92% compatibilidad" (solo IA Pro).
+/// Número de intereses compartidos.
 class _CompatibilityChip extends StatelessWidget {
   const _CompatibilityChip({required this.pct, this.compact = false});
 
@@ -1091,7 +1046,7 @@ class _CompatibilityChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AttraLabel(
-      label: '$pct% ${compact ? 'comp.' : 'compatibilidad'}',
+      label: '$pct en común',
       compact: compact,
     );
   }
@@ -1119,19 +1074,19 @@ class _RespondFooter extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 48),
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: AppColors.brandGraphite,
+                  color: violet,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    Icon(Icons.favorite_rounded, size: 15, color: Colors.white),
+                    Icon(Icons.favorite_rounded, size: 15, color: night),
                     SizedBox(width: 6),
                     Flexible(
                       child: Text('Responder',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              color: Colors.white,
+                              color: night,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700)),
                     ),
@@ -1191,33 +1146,29 @@ class _PendingFooter extends StatelessWidget {
   }
 }
 
-/// Footer para matches: "Enviar mensaje".
-class _ChatFooter extends StatelessWidget {
-  const _ChatFooter();
+/// El tap abre la propuesta de llamada, nunca conecta de inmediato.
+class _CallFooter extends StatelessWidget {
+  const _CallFooter();
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: BoxDecoration(
-        color: AppColors.brandGraphite,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-      ),
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Icon(Icons.chat_bubble_rounded, size: 14, color: Colors.white),
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+        decoration:
+            const ShapeDecoration(color: violet, shape: StadiumBorder()),
+        child:
+            const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.phone_outlined, size: 18, color: night),
           SizedBox(width: 6),
-          Text('Enviar mensaje',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
+          Flexible(
+              child: Text('Proponer llamada',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: night,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800))),
+        ]),
+      );
 }
 
 /// Banner inferior "Aumenta tus posibilidades".

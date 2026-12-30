@@ -15,19 +15,9 @@ const CLEANUP_PAGE = 300;
 
 /// Limpieza del grafo social cuando se BORRA una cuenta (users/{uid}).
 ///
-/// QUE FALLABA: `deleteUserData` (cliente) solo borra Storage y users/{uid}, y
-/// el unico trigger sobre users (discovery.ts) solo quitaba discovery/{uid}.
-/// Likes, matches y chats de esa persona seguian 'active':
-///  - su like seguia en «Recibidos» del otro como una tarjeta "Alguien" sin
-///    foto que contaba en el total y, para Free, podia ocupar la UNICA
-///    tarjeta revelada; al responder, sendLike fallaba;
-///  - su match seguia en la pestaña Matches y su chat aceptaba mensajes hacia
-///    una cuenta que ya no existe.
-/// El cliente no puede arreglarlo: likes/matches/chats solo los escribe el
-/// backend. Se engancha al borrado de users/{uid} (y no a Auth) porque el
-/// cliente borra ese doc ANTES que el usuario de Auth, y ese segundo paso puede
-/// fallar por `requires-recent-login`: asi la limpieza corre igualmente.
-///
+/// eraseAfterAuth elimina el documento después de la baja en Auth.
+/// El trigger de Firestore conserva la limpieza ante bajas administrativas.
+/// Las dos rutas son idempotentes.
 /// Nada se borra: solo cambia de estado (los mensajes quedan para moderacion).
 
 /// Like que hay que cancelar: el que sigue pendiente o marcado de un match.
@@ -103,7 +93,7 @@ async function updateInPages(
 /// en un backfill de cuentas ya borradas) sin tocar lo que ya esta retirado.
 /// Cada bloque va por separado: un fallo en uno no deja los otros sin hacer.
 export async function cleanupDeletedAccount(
-  uid: string
+  uid: string, strict = false
 ): Promise<AccountCleanupResult> {
   const result: AccountCleanupResult = { likes: 0, matches: 0, chats: 0 };
   if (!uid) return result;
@@ -158,6 +148,7 @@ export async function cleanupDeletedAccount(
     try {
       result[key] = await run();
     } catch (e) {
+      if (strict) throw e;
       console.error(`[accountCleanup] ${key} de ${uid}: ${(e as Error).message}`);
     }
   }

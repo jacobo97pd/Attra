@@ -130,12 +130,14 @@ workflows:
               exit 1
               ;;
           esac
-          if [ "$PROJECT_BUILD_NUMBER" -le 61 ]; then
-            echo "PROJECT_BUILD_NUMBER must be greater than rejected build 61." >&2
+          if [ "$PROJECT_BUILD_NUMBER" -lt "${APP_VERSION_FULL##*+}" ]; then
+            echo "PROJECT_BUILD_NUMBER must be at least the build number in pubspec.yaml." >&2
             exit 1
           fi
           echo "Building iOS version $APP_VERSION ($PROJECT_BUILD_NUMBER)"
           flutter build ipa --release \
+            --dart-define="SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID:-}" \
+            --dart-define="ADMOB_NATIVE_IOS=${ADMOB_NATIVE_IOS:-}" \
             --build-name=$APP_VERSION \
             --build-number=$PROJECT_BUILD_NUMBER \
             --export-options-plist=/Users/builder/export_options.plist

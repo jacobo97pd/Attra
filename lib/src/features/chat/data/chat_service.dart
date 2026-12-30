@@ -93,14 +93,12 @@ class ChatService {
         await processChatImageBytes(bytes, transcode: _transcodeImage);
     final String messageId = _genId();
     final String path = 'chats/$chatId/images/$senderUid/$messageId.jpg';
-    final String url =
-        await _uploadToStorage(path, processed.bytes, 'image/jpeg');
+    await _uploadToStorage(path, processed.bytes, 'image/jpeg');
     await _call('sendMediaMessage', <String, dynamic>{
       'chatId': chatId,
       'messageId': messageId,
       'type': 'image',
       'storagePath': path,
-      'downloadUrl': url,
       'mimeType': 'image/jpeg',
       'width': processed.width,
       'height': processed.height,
@@ -126,7 +124,6 @@ class ChatService {
       path,
       processed.bytes,
       'image/jpeg',
-      returnDownloadUrl: false,
     );
     await _call('sendMediaMessage', <String, dynamic>{
       'chatId': chatId,
@@ -152,39 +149,45 @@ class ChatService {
   }) async {
     final String messageId = _genId();
     final String path = 'chats/$chatId/voice/$senderUid/$messageId.$extension';
-    final String url = await _uploadToStorage(path, bytes, contentType);
+    await _uploadToStorage(path, bytes, contentType);
     await _call('sendMediaMessage', <String, dynamic>{
       'chatId': chatId,
       'messageId': messageId,
       'type': 'voice_note',
       'storagePath': path,
-      'downloadUrl': url,
       'mimeType': contentType,
       'durationMs': durationMs,
     });
     return messageId;
   }
 
-  /// Sube bytes a Storage y devuelve la downloadUrl. Traduce los errores de
+  /// Sube bytes a un objeto privado. Traduce los errores de
   /// Storage (reglas, CORS, red…) a un ChatServiceException legible para la UI.
-  Future<String> _uploadToStorage(
+  Future<void> _uploadToStorage(
     String path,
     Uint8List bytes,
-    String contentType, {
-    bool returnDownloadUrl = true,
-  }) async {
+    String contentType,
+  ) async {
     try {
       final Reference ref = _storage.ref().child(path);
       await ref.putData(bytes, SettableMetadata(contentType: contentType));
-      if (!returnDownloadUrl) return '';
-      return await ref.getDownloadURL();
+      // La lectura se autoriza desde readChatAttachment.
     } on FirebaseException catch (e) {
       throw ChatServiceException(
-        'Error al subir a Storage: ${e.code}${e.message != null ? ' — ${e.message}' : ''}',
+        "Error al subir a Storage: ${e.code}${e.message != null ? ' — ${e.message}' : ''}",
         code: e.code,
       );
     }
   }
+
+  Future<String> attachment(String chatId, String messageId) async {
+    final result = await _call('readChatAttachment',
+        <String, dynamic>{'chatId': chatId, 'messageId': messageId});
+    return result['url'] as String;
+  }
+
+  Stream<List<ChatMessage>> history(String chatId, int count) =>
+      _repository.observeMessages(chatId, limit: count);
 
   String _genId() {
     final int ts = DateTime.now().millisecondsSinceEpoch;

@@ -36,7 +36,7 @@ const META: Record<PlanCategory, CategoryMeta> = {
     title: "Café tranquilo",
     placeQuery: "quiet cozy coffee shop",
     tag: "relajado",
-    keywords: ["cafe", "cafeteria", "coffee", "te", "chocolate", "tomar algo", "merendar"],
+    keywords: ["cafe", "cafeteria", "coffee", "infusion", "chocolate", "tomar algo", "merendar"],
   },
   paseo: {
     tier: "safe",
@@ -100,7 +100,7 @@ export function categoryMeta(cat: PlanCategory): CategoryMeta {
 
 /// minúsculas + sin tildes.
 function norm(s: string): string {
-  const lower = s.toLowerCase();
+  const lower = s.toLowerCase().replace(/(^|[^a-záéíóú])té(?=$|[^a-záéíóú])/g, "$1infusion");
   let out = "";
   for (const ch of lower) {
     out += ACCENTS[ch] ?? ch;
@@ -121,6 +121,11 @@ export function isValidZone(zone: string | undefined | null): boolean {
 }
 
 /// Categorías de interés COMÚN, ordenadas por relevancia (más señales primero).
+function containsPhrase(text: string, word: string) {
+  const clean = text.replace(/[^a-z0-9ñ]+/g, " ").trim();
+  return (" " + clean + " ").includes(" " + word + " ");
+}
+
 export function commonCategories(
   aInterests: string[],
   bInterests: string[],
@@ -133,9 +138,9 @@ export function commonCategories(
   const score = new Map<PlanCategory, number>();
   for (const cat of ALL_CATEGORIES) {
     const kws = META[cat].keywords;
-    const inA = kws.some((k) => aText.includes(k));
-    const inB = kws.some((k) => bText.includes(k));
-    const inChat = kws.some((k) => chatText.includes(k));
+    const inA = kws.some((k) => containsPhrase(aText, k));
+    const inB = kws.some((k) => containsPhrase(bText, k));
+    const inChat = kws.some((k) => containsPhrase(chatText, k));
     let s = 0;
     if (inA && inB) s += 3;
     if (inChat) s += 2;

@@ -1,3 +1,6 @@
+import '../../calls/call_service.dart';
+import '../../calls/calls_inbox.dart';
+import '../../../widgets/attra_violet.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -13,7 +16,6 @@ import '../../../widgets/attra_destination_bar.dart';
 
 import '../../ai_visual/data/ai_visual_service.dart';
 import '../../ai_visual/presentation/ai_visual_screen.dart';
-import '../../anti_ghosting/data/pending_conversations_controller.dart';
 import '../../anti_ghosting/domain/anti_ghosting_config.dart';
 import '../../auth/data/location_refresh_service.dart';
 import '../../auth/domain/app_user.dart';
@@ -49,15 +51,11 @@ import '../../match/presentation/likes_received_screen.dart';
 import '../../stories/data/story_service.dart';
 import '../../monetization/data/boost_service.dart';
 import '../../monetization/data/purchase_delivery_router.dart';
-import '../../monetization/presentation/boost_store_sheet.dart';
 import '../../monetization/data/entitlement_service.dart';
 import '../../monetization/data/feature_flag_service.dart';
-import '../../monetization/domain/monetization_feature_flags.dart';
 import '../../monetization/domain/premium_feature.dart';
 import '../../monetization/domain/subscription_tier.dart';
-import '../../monetization/domain/user_entitlements.dart';
 import '../../monetization/presentation/entitlement_controller.dart';
-import '../../monetization/presentation/paywall_screen.dart';
 import '../../profile/data/profile_summary_repository.dart';
 import '../../profile/domain/intro_media.dart';
 import '../../profile/domain/profile_prompt.dart';
@@ -76,7 +74,9 @@ import 'home_screen.dart';
 /// Contenedor principal tras el onboarding: bottom-nav con Feed (por defecto)
 /// y Perfil. El perfil se sigue pudiendo completar desde su pestaña (Bumble).
 class HomeShell extends StatefulWidget {
+  final CallService? callService;
   const HomeShell({
+    this.callService,
     super.key,
     required this.onLogout,
     required this.onLoadProfileState,
@@ -272,6 +272,17 @@ class _HomeShellState extends State<HomeShell> {
 
   /// El feed ha plegado su cabecera porque se está bajando por una ficha: la
   /// barra de navegación se esconde con ella para dejar sitio a las fotos.
+  final _serverCalls = FirebaseCalls();
+  ChatsScreen? _chatRoutes;
+  void _routeToChat(String route) {
+    if (!route.startsWith('chat:') && !route.startsWith('call:')) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _chatRoutes?.openFromNotification(context, route.substring(5));
+      }
+    });
+  }
+
   int _feedReloadToken = 0;
   int _visualSearchToken = 0;
 
@@ -281,7 +292,7 @@ class _HomeShellState extends State<HomeShell> {
   static const List<_TourStep> _tourSteps = <_TourStep>[
     _TourStep(
       _HomeDestination.discover,
-      Icons.explore_rounded,
+      Icons.style_rounded,
       'Descubrir',
       'Personas seleccionadas según tus preferencias, con contexto para '
           'decidir con calma.',
@@ -295,7 +306,7 @@ class _HomeShellState extends State<HomeShell> {
     ),
     _TourStep(
       _HomeDestination.chats,
-      Icons.forum_rounded,
+      Icons.chat_bubble_rounded,
       'Chats',
       'Continúa las conversaciones y propón un plan cuando tenga sentido.',
     ),
@@ -309,7 +320,6 @@ class _HomeShellState extends State<HomeShell> {
   SettingsController? _settingsController;
   EntitlementController? _entitlementController;
   PurchaseDeliveryRouter? _purchases;
-  PendingConversationsController? _pendingController;
 
   /// Attra Clear: config remota (flags `anti_ghosting_*`) con fallback seguro.
   AntiGhostingConfig get _antiGhosting =>
@@ -328,22 +338,22 @@ class _HomeShellState extends State<HomeShell> {
     // app cerrada) y escucha futuros taps (background).
     NotificationRouter.instance.pendingRoute.addListener(_onPushRoute);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onPushRoute());
-    // Tutorial de bienvenida OBLIGATORIO para nuevos usuarios: carrusel a
-    // pantalla completa (no se puede saltar) + tour guiado por las pestañas.
+    // El usuario puede saltar tanto la introducción como el recorrido.
     if (widget.showTutorial) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _runIntroFlow());
     }
   }
 
-  /// Slideshow no-saltable → tour guiado por las pestañas → persiste completado.
+  /// El recorrido solo se ofrece tras completar la introducción.
   Future<void> _runIntroFlow() async {
     if (!mounted) return;
-    await TutorialScreen.show(context);
+    final bool skip = await TutorialScreen.show(context) != false;
     if (!mounted) return;
     setState(() {
       _destination = _HomeDestination.discover;
-      _tourStep = 0;
+      _tourStep = skip ? -1 : 0;
     });
+    if (skip) widget.onCompleteTutorial?.call();
   }
 
   /// Avanza el tour guiado: cambia a la pestaña del paso y, al terminar, cierra
@@ -351,7 +361,10 @@ class _HomeShellState extends State<HomeShell> {
   void _tourNext() {
     if (_tourStep < 0) return;
     if (_tourStep >= _tourSteps.length - 1) {
-      setState(() => _tourStep = -1);
+      setState(() {
+        _tourStep = -1;
+        _destination = _HomeDestination.discover;
+      });
       widget.onCompleteTutorial?.call();
       return;
     }
@@ -364,6 +377,11 @@ class _HomeShellState extends State<HomeShell> {
   void _onPushRoute() {
     final String? route = NotificationRouter.instance.consume();
     if (route == null) return;
+    if (route == 'safedate' && mounted && _safeDateFlags.enabled) {
+      _openSafeDate();
+      return;
+    }
+    _routeToChat(route);
     final _HomeDestination? destination = _destinationForRoute(route);
     if (destination != null && mounted) {
       setState(() => _destination = destination);
@@ -414,12 +432,6 @@ class _HomeShellState extends State<HomeShell> {
       onVisibilityChanged: widget.onRepublishDiscovery,
     );
 
-    // Attra Clear §2: observa los chats para contar conversaciones pendientes.
-    _pendingController = PendingConversationsController(
-      chatService: widget.chatService,
-      uid: uid,
-    )..addListener(_onEntitlementsChanged);
-
     // Entrega de compras a nivel de SESIÓN. Antes la escucha del purchaseStream
     // solo existía mientras el paywall estaba abierto, así que una compra que se
     // resolvía después (pago diferido, red lenta, app reabierta) no se entregaba
@@ -464,9 +476,6 @@ class _HomeShellState extends State<HomeShell> {
     _entitlementController = null;
     _settingsController?.dispose();
     _settingsController = null;
-    _pendingController?.removeListener(_onEntitlementsChanged);
-    _pendingController?.dispose();
-    _pendingController = null;
     _purchases?.dispose();
     _purchases = null;
   }
@@ -538,11 +547,75 @@ class _HomeShellState extends State<HomeShell> {
     // Discover va SIN cabecera de logo, como Hinge: la primera fila es la de
     // filtros y el resto es la ficha. Se pinta con el color de contenido para
     // tapar la tinta de marca del fondo, que solo tiene sentido bajo el logo.
+    final ChatsScreen conversations = ChatsScreen(
+      calls: widget.callService ?? _serverCalls,
+      currentUid: uid,
+      chatService: widget.chatService,
+      datePlanService: widget.datePlanService,
+      datePlansEnabled: _entitlementController?.flags.datePlansActive ?? false,
+      safeDateService: widget.safeDateService,
+      safeDatePlanEnabled: _safeDateFlags.datePlanActive,
+      safeDateAiRiskEnabled: _safeDateFlags.aiRiskActive,
+      safeDateSafePlacesEnabled: _safeDateFlags.safePlacesActive,
+      friendGroupService: widget.friendGroupService,
+      currentUserName: widget.user?.displayName ?? '',
+      matchService: widget.matchService,
+      summaries: widget.profileSummaryRepository,
+      storyService: widget.storyService,
+      loadProfile: widget.onLoadProfileByUid,
+      sparkService: widget.sparkService,
+      sparkEnabled: false,
+      metrics: widget.feedMetricsService,
+      journeyEnabled:
+          _entitlementController?.flags.matchJourneyEnabled ?? false,
+      icebreakersEnabled:
+          _entitlementController?.flags.icebreakersEnabled ?? false,
+      dateBuilderEnabled:
+          _entitlementController?.flags.dateBuilderEnabled ?? false,
+      dateBuilderFull:
+          _entitlementController?.journeyLimits.dateBuilderFull ?? false,
+      thisOrThatEnabled:
+          _entitlementController?.flags.thisOrThatEnabled ?? false,
+      doubleAnswerEnabled:
+          (_entitlementController?.flags.miniGamesEnabled ?? false) &&
+              (_entitlementController?.flags.doubleAnswerEnabled ?? false),
+      twoTruthsEnabled:
+          (_entitlementController?.flags.miniGamesEnabled ?? false) &&
+              (_entitlementController?.flags.twoTruthsEnabled ?? false),
+      chatGameEnabled:
+          (_entitlementController?.flags.miniGamesEnabled ?? false) &&
+              (_entitlementController?.flags.chatGameEnabled ?? false),
+      matchReactivationEnabled:
+          (_entitlementController?.flags.matchReactivationEnabled ?? false) &&
+              (_entitlementController?.journeyLimits.canReactivate ?? false),
+      antiGhostingEnabled: _antiGhosting.enabled,
+      closeGracefullyEnabled:
+          _antiGhosting.enabled && _antiGhosting.closeGracefullyEnabled,
+      nudgesEnabled: _antiGhosting.enabled && _antiGhosting.nudgesEnabled,
+      replySuggestionService: widget.replySuggestionService,
+      // Las TRES puertas juntas: plan, consentimiento y flag remoto.
+      // La pantalla solo decide CUÁNDO enseñarlas; el backend vuelve a
+      // comprobarlo todo porque el cliente no manda en esto.
+      replySuggestionsEnabled: (_entitlementController
+                  ?.hasFeature(PremiumFeature.aiReplySuggestions) ??
+              false) &&
+          (widget.user?.chatSuggestionsConsent ?? false) &&
+          (_entitlementController?.flags.chatSuggestionsEnabled ?? false),
+      onRequestSuggestionConsent: _pedirConsentimientoSugerencias,
+      dateFollowupEnabled:
+          _antiGhosting.enabled && _antiGhosting.dateFollowupEnabled,
+      onDiscover: () => goTo(_HomeDestination.discover),
+    );
+
+    _chatRoutes = conversations;
     final Widget feedTab = AnnotatedRegion<SystemUiOverlayStyle>(
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: AttraAppShellBackground.contentColorOf(context),
         body: FeedScreen(
+          violetCover: const bool.fromEnvironment('ATTRA_VIOLET_COVER',
+              defaultValue: true),
+          conversations: conversations,
           headerActions: <Widget>[
             // FEED EN VIVO: único punto de entrada de la app. Detrás de
             // `feature_live_enabled` (OFF por defecto, como se hizo con
@@ -562,28 +635,24 @@ class _HomeShellState extends State<HomeShell> {
           matchService: widget.matchService,
           chatService: widget.chatService,
           sparkService: widget.sparkService,
-          sparkEnabled: _entitlementController?.sparkEnabled ?? false,
+          sparkEnabled: false,
           attrasBalance: attrasBalance,
-          canComment: _entitlementController?.isPlusActive ?? false,
+          canComment: false,
           reloadToken: _feedReloadToken,
           visualSearchToken: _visualSearchToken,
           storyService: widget.storyService,
           isPlus: _entitlementController?.isPlusActive ?? false,
-          canRewind:
-              _entitlementController?.hasFeature(PremiumFeature.rewind) ??
-                  false,
-          rewindUnlimited: _entitlementController?.isProActive ?? false,
+          canRewind: true,
+          rewindUnlimited: true,
           onOpenUpgrade: _openPaywall,
           aiVisualService: widget.aiVisualService,
           canUseVisualMatch:
               (_entitlementController?.canUseAiVisualMatching ?? false) &&
                   (widget.user?.aiVisualConsent ?? false),
-          canSeeLikedMe: _entitlementController?.canSeeAllLikes ?? false,
+          canSeeLikedMe: true,
           metrics: widget.feedMetricsService,
           boostService: widget.boostService,
-          // Anuncios: flag activo Y el usuario NO es Plus/Pro (premium sin ads).
-          adsEnabled: (_entitlementController?.flags.adsEnabled ?? false) &&
-              !(_entitlementController?.isPlusActive ?? false),
+          adsEnabled: false,
           // Gate del viaje en el feed: la misma condición que el backend (plan
           // de pago vigente), NO `canUseTravelMode`, que mira también los
           // flags. Con la IA apagada por emergencia, todo viajero Pro volvía
@@ -607,7 +676,7 @@ class _HomeShellState extends State<HomeShell> {
                   const <String, dynamic>{}),
           // Attra Clear §2: límite suave de conversaciones pendientes.
           antiGhostingConfig: _antiGhosting,
-          pendingController: _pendingController,
+          pendingController: null,
           isBusy: widget.user?.busyModeActive ?? false,
           isPro: _entitlementController?.isProActive ?? false,
           onOpenChats: () => goTo(_HomeDestination.chats),
@@ -627,26 +696,27 @@ class _HomeShellState extends State<HomeShell> {
     final Widget likesTab = Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: context.colors.bg,
+        backgroundColor: Colors.transparent,
         foregroundColor: context.colors.textPrimary,
         systemOverlayStyle:
             isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
               color: context.colors.textPrimary,
             ),
-        title: Text(l10n.likesTitle),
+        toolbarHeight: 76,
+        centerTitle: false,
+        title: const VioletTitle('Likes'),
       ),
       body: uid.isEmpty
           ? const SizedBox.shrink()
           : LikesReceivedScreen(
+              conversations: conversations,
               currentUid: uid,
               matchService: widget.matchService,
               chatService: widget.chatService,
               summaries: widget.profileSummaryRepository,
               showCompatibility: _entitlementController?.isProActive ?? false,
-              // Ventaja nº1 que vende el paywall de Plus. Estaba prometida y
-              // cobrada, pero no se aplicaba: la tenía todo el mundo gratis.
-              canSeeAllLikes: _entitlementController?.canSeeAllLikes ?? false,
+              canSeeAllLikes: true,
               onUpgrade: _openPaywall,
               currentUserInterests: widget.user?.interests ?? const <String>[],
               onImproveProfile: () =>
@@ -654,7 +724,7 @@ class _HomeShellState extends State<HomeShell> {
               // El perfil de cada conexión forma parte del flujo principal.
               loadProfile: widget.onLoadProfileByUid,
               sparkService: widget.sparkService,
-              sparkEnabled: _entitlementController?.sparkEnabled ?? false,
+              sparkEnabled: false,
               currentUserPhotoUrl: widget.user?.photoUrl,
             ),
     );
@@ -662,82 +732,24 @@ class _HomeShellState extends State<HomeShell> {
     final Widget chatsTab = Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: context.colors.bg,
+        backgroundColor: Colors.transparent,
         foregroundColor: context.colors.textPrimary,
         systemOverlayStyle:
             isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
               color: context.colors.textPrimary,
             ),
-        title: Text(l10n.chatsTitle),
+        toolbarHeight: 76,
+        centerTitle: false,
+        title: const VioletTitle('Llamadas'),
+        actions: [
+          IconButton(
+              tooltip: 'Cómo funciona Attra',
+              onPressed: () => showLaunchInfo(context),
+              icon: const Icon(Icons.info_outline_rounded))
+        ],
       ),
-      body: uid.isEmpty
-          ? const SizedBox.shrink()
-          : ChatsScreen(
-              currentUid: uid,
-              chatService: widget.chatService,
-              datePlanService: widget.datePlanService,
-              datePlansEnabled:
-                  _entitlementController?.flags.datePlansActive ?? false,
-              safeDateService: widget.safeDateService,
-              safeDatePlanEnabled: _safeDateFlags.datePlanActive,
-              safeDateAiRiskEnabled: _safeDateFlags.aiRiskActive,
-              safeDateSafePlacesEnabled: _safeDateFlags.safePlacesActive,
-              friendGroupService: widget.friendGroupService,
-              currentUserName: widget.user?.displayName ?? '',
-              matchService: widget.matchService,
-              summaries: widget.profileSummaryRepository,
-              storyService: widget.storyService,
-              loadProfile: widget.onLoadProfileByUid,
-              sparkService: widget.sparkService,
-              sparkEnabled: _entitlementController?.sparkEnabled ?? false,
-              metrics: widget.feedMetricsService,
-              journeyEnabled:
-                  _entitlementController?.flags.matchJourneyEnabled ?? false,
-              icebreakersEnabled:
-                  _entitlementController?.flags.icebreakersEnabled ?? false,
-              dateBuilderEnabled:
-                  _entitlementController?.flags.dateBuilderEnabled ?? false,
-              dateBuilderFull:
-                  _entitlementController?.journeyLimits.dateBuilderFull ??
-                      false,
-              thisOrThatEnabled:
-                  _entitlementController?.flags.thisOrThatEnabled ?? false,
-              doubleAnswerEnabled:
-                  (_entitlementController?.flags.miniGamesEnabled ?? false) &&
-                      (_entitlementController?.flags.doubleAnswerEnabled ??
-                          false),
-              twoTruthsEnabled:
-                  (_entitlementController?.flags.miniGamesEnabled ?? false) &&
-                      (_entitlementController?.flags.twoTruthsEnabled ?? false),
-              chatGameEnabled:
-                  (_entitlementController?.flags.miniGamesEnabled ?? false) &&
-                      (_entitlementController?.flags.chatGameEnabled ?? false),
-              matchReactivationEnabled:
-                  (_entitlementController?.flags.matchReactivationEnabled ??
-                          false) &&
-                      (_entitlementController?.journeyLimits.canReactivate ??
-                          false),
-              antiGhostingEnabled: _antiGhosting.enabled,
-              closeGracefullyEnabled:
-                  _antiGhosting.enabled && _antiGhosting.closeGracefullyEnabled,
-              nudgesEnabled:
-                  _antiGhosting.enabled && _antiGhosting.nudgesEnabled,
-              replySuggestionService: widget.replySuggestionService,
-              // Las TRES puertas juntas: plan, consentimiento y flag remoto.
-              // La pantalla solo decide CUÁNDO enseñarlas; el backend vuelve a
-              // comprobarlo todo porque el cliente no manda en esto.
-              replySuggestionsEnabled: (_entitlementController
-                          ?.hasFeature(PremiumFeature.aiReplySuggestions) ??
-                      false) &&
-                  (widget.user?.chatSuggestionsConsent ?? false) &&
-                  (_entitlementController?.flags.chatSuggestionsEnabled ??
-                      false),
-              onRequestSuggestionConsent: _pedirConsentimientoSugerencias,
-              dateFollowupEnabled:
-                  _antiGhosting.enabled && _antiGhosting.dateFollowupEnabled,
-              onDiscover: () => goTo(_HomeDestination.discover),
-            ),
+      body: uid.isEmpty ? const SizedBox.shrink() : conversations,
     );
 
     final Widget profileTab = HomeScreen(
@@ -763,14 +775,14 @@ class _HomeShellState extends State<HomeShell> {
       onUploadIntroVideo: widget.onUploadIntroVideo,
       onDeleteIntroVideo: widget.onDeleteIntroVideo,
       onOpenSettings: _settingsController == null ? null : _openSettings,
-      onOpenUpgrade: _openPaywall,
+      onOpenUpgrade: null,
       currentPlanLabel:
           (_entitlementController?.tier ?? SubscriptionTier.free).label,
       isProUser: isPro,
       onOpenAiVisual: _openAiVisual,
       // SafeDate: entrada al centro solo si el master switch remoto está ON y
       // hay servicio inyectado. OFF por defecto → invisible.
-      onOpenBoostStore: widget.boostService == null ? null : _openBoostStore,
+      onOpenBoostStore: null,
       onOpenSafeDate: (_safeDateFlags.enabled && widget.safeDateService != null)
           ? _openSafeDate
           : null,
@@ -794,8 +806,8 @@ class _HomeShellState extends State<HomeShell> {
 
     final List<NavigationDestination> destinations = <NavigationDestination>[
       NavigationDestination(
-        icon: const Icon(Icons.explore_outlined),
-        selectedIcon: const Icon(Icons.explore_rounded),
+        icon: const Icon(Icons.style_outlined),
+        selectedIcon: const Icon(Icons.style_rounded),
         label: l10n.navFeed,
       ),
       NavigationDestination(
@@ -803,10 +815,10 @@ class _HomeShellState extends State<HomeShell> {
         selectedIcon: const Icon(Icons.favorite_rounded),
         label: l10n.navLikes,
       ),
-      NavigationDestination(
-        icon: const Icon(Icons.forum_outlined),
-        selectedIcon: const Icon(Icons.forum_rounded),
-        label: l10n.navChats,
+      const NavigationDestination(
+        icon: Icon(Icons.call_outlined),
+        selectedIcon: Icon(Icons.call_rounded),
+        label: 'Llamadas',
       ),
       NavigationDestination(
         icon: const Icon(Icons.person_outline_rounded),
@@ -849,7 +861,7 @@ class _HomeShellState extends State<HomeShell> {
       ]),
       bottomNavigationBar: useRail
           ? null
-          : AttraDestinationBar(
+          : VioletDock(
               selectedIndex: _destination.index,
               onDestinationSelected: (int index) =>
                   goTo(_HomeDestination.values[index]),
@@ -1065,58 +1077,7 @@ class _HomeShellState extends State<HomeShell> {
     if (mounted) setState(() => _feedReloadToken++);
   }
 
-  /// Tienda de Boosts y Swipes. Usa el MISMO IapService de la sesión para que
-  /// no haya dos escuchas del stream compitiendo por la misma compra.
-  void _openBoostStore() {
-    final BoostService? service = widget.boostService;
-    if (service == null) return;
-    showBoostStoreSheet(
-      context,
-      service: service,
-      user: widget.user,
-      iapService: _purchases?.iap,
-      purchases: _purchases,
-      flags: _entitlementController?.flags ?? const MonetizationFeatureFlags(),
-      onChanged: () => _entitlementController?.load(),
-    );
-  }
-
-  void _openPaywall() {
-    final SubscriptionTier tier =
-        _entitlementController?.tier ?? SubscriptionTier.free;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PaywallScreen(
-        currentTier: tier,
-        currentProductId: _entitlementController?.entitlements.productId,
-        currentPeriod: _entitlementController?.entitlements.period,
-        currentSource: _entitlementController?.entitlements.source ??
-            EntitlementSource.none,
-        // Flags REMOTOS: los numeros del paywall (Attras/Boosts al mes, tope de
-        // likes) salen de aqui. Con los defaults compilados, cambiar un valor
-        // en config/featureFlags dejaria el paywall anunciando el anterior.
-        flags:
-            _entitlementController?.flags ?? const MonetizationFeatureFlags(),
-        iapService: _purchases?.iap,
-        verifySubscription: widget.boostService == null
-            ? null
-            : ({
-                required String productId,
-                required String platform,
-                required String verificationData,
-                String? purchaseId,
-                String? period,
-              }) =>
-                widget.boostService!.verifySubscription(
-                  productId: productId,
-                  platform: platform,
-                  verificationData: verificationData,
-                  purchaseId: purchaseId,
-                  period: period,
-                ),
-        onPurchased: () => _entitlementController?.load(),
-      ),
-    ));
-  }
+  void _openPaywall() => showLaunchInfo(context);
 
   void _openNotifications() {
     final NotificationService? service = widget.notificationService;
@@ -1149,6 +1110,12 @@ class _HomeShellState extends State<HomeShell> {
 
   /// Desde la bandeja in-app: cierra la bandeja y cambia de pestaña.
   void _handleNotifRoute(String route) {
+    if (route == 'safedate' && mounted && _safeDateFlags.enabled) {
+      Navigator.of(context).pop();
+      _openSafeDate();
+      return;
+    }
+    _routeToChat(route);
     final _HomeDestination? destination = _destinationForRoute(route);
     if (destination != null && mounted) {
       Navigator.of(context).maybePop(); // cierra la bandeja

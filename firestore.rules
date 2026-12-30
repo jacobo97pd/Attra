@@ -120,7 +120,7 @@ service cloud.firestore {
         && isRequiredString(request.resource.data.get('empresa', null))
         && immutableFieldsUntouchedOrInitialized(uid)
         && completionFlagsDoNotRegress();
-      allow delete: if isOwner(uid);
+      allow delete: if false; // El cierre de Auth dispara la limpieza en servidor.
 
       // Consent ledger: append-only e inmutable (para poder probar
       // cumplimiento RGPD). El dueno crea y lee; nadie edita/borra.
@@ -170,34 +170,24 @@ service cloud.firestore {
     // quitan de `discovery`. Antes le borraban la unica ficha y sus matches y
     // a quien habia dado like veian "Alguien" sin foto.
     //
-    // La leen el dueno y quien tiene RELACION con el:
-    //   - el match del par, si esta ACTIVO o CERRADO CON ELEGANCIA ('closed',
-    //     closeConversationGracefully). El chat cerrado sigue en Conversaciones
-    //     como archivo de solo lectura y desde ahi se abre el perfil: con solo
-    //     'active', la otra persona oculta, pausada o en incognito salia como
-    //     "Alguien" sin foto y "No se pudo cargar el perfil". Bloqueado,
-    //     deshecho ('unmatched') o borrado corta el acceso aunque queden likes
-    //     (applyBlock deja el match 'blocked' incluso sin match previo);
-    //   - sin match, un like DEL DUENO al lector que no este cancelado. Es lo
-    //     que promete el incognito: "Solo te ven las personas a las que tu has
-    //     dado like". Por eso NO basta con haberle dado like tu: cualquiera que
-    //     conozca un uid podria darle like a mano para ver a alguien oculto.
-    // IDs de functions/src/ids.ts: matches/{menor}_{mayor} (pairId) y
-    // likes/{de}_{a} (directedId). Como mucho 2 get() por lectura, y solo en
-    // el fallback del cliente (quien sale en el feed se resuelve por discovery).
-    // Sin `list`: la coleccion no se puede recorrer.
-    function isLiveLike(likeDoc) {
-      return likeDoc != null
-        && likeDoc.data.get('status', 'active') != 'cancelled';
-    }
-
+    // El propietario y sus relaciones activas pueden abrir la ficha.
+    // Se conserva acceso a la ficha para los cierres históricos de mutuo
+    // acuerdo. Si hay match, su estado prevalece sobre cualquier like.
+    // En incógnito, sin match solo cuenta un like que el dueño ha enviado
+    // al lector. Consultar un documento inexistente con get() falla en el
+    // emulador. Verificamos primero que exista y validamos ambas identidades.
     function canSeeProfileCard(ownerUid) {
       let me = request.auth.uid;
       let pair = me < ownerUid ? me + '_' + ownerUid : ownerUid + '_' + me;
-      let matchDoc = get(/databases/$(database)/documents/matches/$(pair));
-      return matchDoc != null
-        ? matchDoc.data.get('status', 'active') in ['active', 'closed']
-        : isLiveLike(get(/databases/$(database)/documents/likes/$(ownerUid + '_' + me)));
+      let matchPath = /databases/$(database)/documents/matches/$(pair);
+      let likePath = /databases/$(database)/documents/likes/$(ownerUid + '_' + me);
+      return exists(matchPath)
+        ? get(matchPath).data.get('status', '') in ['active', 'closed']
+          && get(matchPath).data.get('users', []).hasAll([ownerUid, me])
+        : exists(likePath)
+          && get(likePath).data.get('fromUid', '') == ownerUid
+          && get(likePath).data.get('toUid', '') == me
+          && get(likePath).data.get('status', 'active') in ['active', 'matched'];
     }
 
     match /profileCards/{uid} {
@@ -348,45 +338,9 @@ service cloud.firestore {
       allow read: if isParticipant(resource.data.get('users', []));
       allow write: if false;
 
-      // Attra Spark: sesiones de juego del match. Cliente lee/escribe SOLO si es
-      // participante del match padre (lo valida contra matches/{matchId}.users).
-      // El doc es la sala en vivo (presencia/rondas/respuestas/reacciones). El
-      // mensaje de sistema final en el chat lo inserta el backend (Cloud Func).
+      // El piloto de llamadas no acepta interacciones escritas por Spark.
       match /sparkSessions/{sessionId} {
-        function matchDoc() {
-          return get(/databases/$(database)/documents/matches/$(matchId)).data;
-        }
-        function matchUsers() {
-          return matchDoc().get('users', []);
-        }
-        // Escribir exige ademas match ACTIVO. applyBlock deja matches/{par} con
-        // `users` y status 'blocked' (aunque nunca hubiera match) para que ambos
-        // feeds excluyan al par: sin esto el BLOQUEADO podia crear un reto
-        // (push "te ha retado" a quien le bloqueo) o cerrar una sesion con texto
-        // propio. Lo mismo tras un unmatch o un cierre. Es el mismo get() que
-        // matchUsers(): no suma lecturas.
-        function matchIsActive() {
-          return matchDoc().get('status', 'active') == 'active';
-        }
-        allow read: if isParticipant(matchUsers());
-        // Crear: solo un participante, declarándose como userA (anfitrión) y con
-        // el otro participante como userB. Nace 'waiting' y sin resumen: una
-        // sesion no puede crearse ya 'completed' con un chatLine inventado.
-        allow create: if isParticipant(matchUsers())
-          && matchIsActive()
-          && sessionId == 'icebreaker_v1'
-          && request.resource.data.get('userAId', '') == request.auth.uid
-          && matchUsers().hasAll([
-               request.resource.data.get('userAId', ''),
-               request.resource.data.get('userBId', '')
-             ])
-          && request.resource.data.get('status', '') == 'waiting'
-          && !('summary' in request.resource.data);
-        // Actualizar: cualquier participante de un match activo (responder/
-        // reaccionar/presencia/avanzar). No se permite borrar. Tras un bloqueo
-        // la sesion queda congelada; el barrido del backend la expira.
-        allow update: if isParticipant(matchUsers()) && matchIsActive();
-        allow delete: if false;
+        allow read, write: if false;
       }
 
       // Attra Plans: propuestas de cita (opciones reales + votación). El cliente
@@ -400,34 +354,15 @@ service cloud.firestore {
       }
     }
 
-    // Chats: solo los participantes. Los mensajes heredan: se valida contra el
-    // documento de chat padre.
-    match /chats/{chatId} {
-      allow read: if isParticipant(resource.data.get('users', []));
-      allow write: if false;
+    // La sala, los votos y el consentimiento son privados del backend.
+    match /attraCalls/{matchId} {
+      allow read, write: if false;
+    }
 
-      match /messages/{messageId} {
-        allow read: if isParticipant(
-          get(/databases/$(database)/documents/chats/$(chatId)).data.get('users', [])
-        );
-        allow write: if false;
-      }
-
-      // Respuestas privadas de minijuegos (Doble Respuesta / Dos Verdades).
-      // Solo Cloud Functions con Admin SDK puede leer/escribir aqui. El cliente
-      // recibe el resultado publico cuando ambos han respondido o se revela.
-      match /privateAnswers/{answerId} {
-        allow read, write: if false;
-      }
-
-      // Sesiones del "Duelo de Quimica" (reto de 5 min). Los participantes del
-      // chat las LEEN en vivo (estado + resultado IA); escritura SOLO backend.
-      match /gameSessions/{sessionId} {
-        allow read: if isParticipant(
-          get(/databases/$(database)/documents/chats/$(chatId)).data.get('users', [])
-        );
-        allow write: if false;
-      }
+    // Las cabeceras históricas pueden contener el último mensaje. Las
+    // llamadas solo consultan matches y se gestionan mediante attraCall.
+    match /chats/{path=**} {
+      allow read, write: if false;
     }
 
     // Bloqueos: solo quien bloquea ve su registro.

@@ -2,7 +2,6 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { FieldValue } from "firebase-admin/firestore";
 import { REGION, db } from "./firebase";
 import {
-  activeEntitlementTier,
   col,
   requireAuthUid,
   requireStringArg,
@@ -17,10 +16,6 @@ function requireRewindAction(value: unknown): RewindAction {
     return raw;
   }
   throw new HttpsError("invalid-argument", "Accion de rewind invalida.");
-}
-
-function canUseRewind(tier: string): boolean {
-  return tier === "plus" || tier === "premium" || tier === "pro";
 }
 
 /// ¿Hay que devolver a "active" el like ENTRANTE al deshacer un pase?
@@ -118,15 +113,8 @@ export const rewindFeedAction = onCall({ region: REGION }, async (request) => {
     throw new HttpsError("invalid-argument", "Parametro invalido.");
   }
 
-  const entSnap = await col.entitlements.doc(uid).get();
-  const tier = activeEntitlementTier(entSnap.data());
-  if (!canUseRewind(tier)) {
-    throw new HttpsError(
-      "permission-denied",
-      "Volver atras es una funcion Plus y Pro.",
-    );
-  }
-
+  // En el piloto la marcha atrás es gratuita. Se mantienen las
+  // comprobaciones transaccionales de autoría y del estado de la pareja.
   const ref =
     action === "pass"
       ? col.dislikes.doc(directedId(uid, targetUid))

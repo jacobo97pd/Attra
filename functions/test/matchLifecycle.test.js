@@ -380,3 +380,20 @@ test("C07/rewind: a plain like with no match is still undone and refunded", asyn
   assert.equal(docs.get(usagePath).count, 4);
   assert.ok(writes.some((w) => w.path === `users/${A}` && w.value.wallet));
 });
+
+test("piloto: una cuenta gratuita puede recuperar un pase propio sin reabrir matches", async () => {
+  const { docs } = installFakeFirestore(mock, {
+    [`dislikes/${A}_${B}`]: { fromUid: A, toUid: B },
+  });
+  assert.deepEqual(await rewind(A, B, "pass"), { ok: true, rewound: true });
+  assert.equal(docs.has(`dislikes/${A}_${B}`), false);
+  assert.deepEqual(await rewind(A, B, "pass"), { ok: true, rewound: false });
+});
+
+test("piloto: el acceso gratuito no permite deshacer el gesto de otro usuario", async () => {
+  const { docs } = installFakeFirestore(mock, {
+    [`dislikes/${A}_${B}`]: { fromUid: B, toUid: A },
+  });
+  await assert.rejects(rewind(A, B, "pass"), { code: "permission-denied" });
+  assert.equal(docs.has(`dislikes/${A}_${B}`), true);
+});

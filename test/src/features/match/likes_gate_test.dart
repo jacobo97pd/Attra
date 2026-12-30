@@ -6,6 +6,7 @@ import 'package:attra/src/features/match/presentation/likes_received_screen.dart
 import 'package:attra/src/features/profile/data/profile_summary_repository.dart';
 import 'package:attra/src/features/profile/domain/profile_summary.dart';
 import 'package:attra/src/theme/app_theme.dart';
+import 'package:attra/src/widgets/attra_violet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,6 +35,22 @@ class _FakeMatchService implements MatchService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PhotoLikes extends _FakeMatchService {
+  @override
+  Stream<List<Like>> observeReceivedLikes(String uid) =>
+      Stream<List<Like>>.value(<Like>[
+        const Like(
+          fromUid: 'sender',
+          toUid: 'me',
+          type: LikeType.like,
+          status: LikeStatus.active,
+          targetType: LikeTargetType.photo,
+          targetPhotoId: 'mine',
+          targetPhotoUrlSnapshot: 'my-own-photo',
+        ),
+      ]);
 }
 
 class _FakeSummaries implements ProfileSummaryRepository {
@@ -70,6 +87,25 @@ Widget _host({required bool canSeeAllLikes, VoidCallback? onUpgrade}) {
 }
 
 void main() {
+  testWidgets(
+      'Un like a mi foto nunca presenta mi retrato con el nombre del emisor',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark,
+      home: LikesReceivedScreen(
+        currentUid: 'me',
+        matchService: _PhotoLikes(),
+        chatService: _FakeChatService(),
+        summaries: _FakeSummaries(),
+        canSeeAllLikes: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final card = tester.widget<VioletPhoto>(find.byType(VioletPhoto));
+    expect(card.name, 'Perfil sender');
+    expect(card.url, isEmpty);
+  });
+
   for (final double width in <double>[320, 390]) {
     testWidgets('connections remain readable at $width with 200% text',
         (WidgetTester tester) async {

@@ -83,7 +83,7 @@ void main() {
       ('Qué buscas', 'intent'),
       ('Grupos y planes', 'groups'),
       ('SafeDate', 'safe'),
-      ('IA visual · Pro', 'ai'),
+      ('Afinidad visual', 'ai'),
       ('Boosts y Swipes', 'boosts'),
       ('Tu plan: Pro', 'upgrade'),
       ('Ajustes', 'settings'),

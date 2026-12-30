@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../theme/attra_colors.dart';
 
+import '../../profile/domain/profile_traits_catalog.dart';
 import '../domain/feed_filter.dart';
 import '../domain/feed_filters.dart';
 
@@ -73,6 +74,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
   String? _smoking;
   String? _drinking;
   String? _education;
+  final Map<String, String> _details = {};
   String? _ethnicity;
   String? _religion;
   bool _verifiedOnly = false;
@@ -140,6 +142,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
       _smoking = f.smoking;
       _drinking = f.drinking;
       _education = f.educationLevel;
+      _details.addAll(f.details);
       _ethnicity = f.ethnicity;
       _religion = f.religion;
       _verifiedOnly = f.verifiedOnly;
@@ -177,6 +180,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
       smoking: plus ? _smoking : initial.smoking,
       drinking: plus ? _drinking : initial.drinking,
       educationLevel: plus ? _education : initial.educationLevel,
+      details:
+          plus ? Map<String, String>.unmodifiable(_details) : initial.details,
       ethnicity: plus ? _ethnicity : initial.ethnicity,
       religion: plus ? _religion : initial.religion,
       verifiedOnly: plus ? _verifiedOnly : initial.verifiedOnly,
@@ -196,6 +201,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
         _distance = FeedFilter.defaultRadiusKm.toDouble();
         _goal =
             _smoking = _drinking = _education = _ethnicity = _religion = null;
+        _details.clear();
         _verifiedOnly = false;
         _sortByRef = false;
         _promptController.clear();
@@ -290,7 +296,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 leading: Icon(Icons.lock_outline),
                 title: Text('Filtros avanzados'),
                 subtitle: Text(
-                    'Qué busca, hábitos, estudios, altura, etnicidad, religión y verificación con Attra Plus.'),
+                    'Podrás precisar tus preferencias de estilo de vida, intereses y rasgos personales. La verificación de perfil es gratuita.'),
               ),
             )
           else ...<Widget>[
@@ -310,6 +316,36 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 _education,
                 FeedFilters.kEducation,
                 (String? v) => setState(() => _education = v)),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Mi tipo, al detalle'),
+              subtitle: Text(_details.isEmpty
+                  ? 'Apariencia, familia y estilo de vida'
+                  : '${_details.length} preferencias elegidas'),
+              children: [
+                const Text(
+                    'Puedes priorizar coincidencias o exigirlas. Si activas «No negociable», también se omiten los perfiles que no comparten ese dato para filtros.'),
+                for (final key in FeedFilters.detailKeys)
+                  if (ProfileTraitsCatalog.byKey(key) case final trait?)
+                    _single(
+                        trait.label,
+                        [
+                          for (final option in trait.options)
+                            if (option.value != 'prefer_not_to_say')
+                              (value: option.value, label: option.label)
+                        ],
+                        _details[key],
+                        key,
+                        (value) => setState(() {
+                              if (value == null) {
+                                _details.remove(key);
+                                _db.remove(key);
+                              } else {
+                                _details[key] = value;
+                              }
+                            })),
+              ],
+            ),
             _single(
                 'Etnicidad',
                 _ethnicityOptions,
@@ -341,7 +377,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     color: Theme.of(context).colorScheme.primary),
                 title: const Text('Solo parecidos a mi referencia'),
                 subtitle: const Text(
-                    'Filtro IA visual de Pro: muestra únicamente perfiles que se parecen a tu foto de referencia'),
+                    'Compara tu referencia con perfiles que han dado su consentimiento.'),
                 value: _sortByRef,
                 onChanged: (bool v) => setState(() => _sortByRef = v),
               ),
@@ -369,7 +405,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       'Ej: chico alto, ojos azules, moreno, aventurero y que le guste viajar',
                   border: OutlineInputBorder(),
                   helperText:
-                      'IA de Pro: analiza fotos + datos y muestra solo los que encajan',
+                      'La IA compara tu descripción con los datos de los perfiles.',
                   helperMaxLines: 2,
                 ),
               ),
@@ -401,7 +437,14 @@ class _FiltersScreenState extends State<FiltersScreen> {
       padding: const EdgeInsets.only(left: 4),
       child: Row(
         children: <Widget>[
-          const Text('No negociable', style: TextStyle(fontSize: 13)),
+          Expanded(
+              child: Text(
+                  FeedFilters.detailKeys.contains(key)
+                      ? (_db.contains(key)
+                          ? 'No negociable'
+                          : 'Preferencia · activar para exigir')
+                      : 'No negociable',
+                  style: const TextStyle(fontSize: 13))),
           const Spacer(),
           Switch(
             value: _db.contains(key),
@@ -443,7 +486,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 selected: current == o.value,
                 onSelected: (_) {
                   onChanged(o.value);
-                  setState(() => _db.add(key)); // por defecto, no negociable
+                  if (!FeedFilters.detailKeys.contains(key)) {
+                    setState(() => _db.add(key));
+                  }
                 },
               ),
           ],
@@ -464,7 +509,7 @@ class _PlusChip extends StatelessWidget {
         color: const Color(0xFFB8860B).withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: const Text('Plus',
+      child: const Text('Próximamente',
           style: TextStyle(
               color: Color(0xFFB8860B),
               fontWeight: FontWeight.w700,

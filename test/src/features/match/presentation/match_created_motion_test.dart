@@ -57,7 +57,7 @@ void main() {
     await tester.pump();
     expect(zoom(), findsNothing);
 
-    await tester.tap(find.text('Enviar mensaje'));
+    await tester.tap(find.text('Proponer llamada'));
     await tester.pumpAndSettle();
     expect(openedChat, 1);
     expect(find.text('Abrir match'), findsOneWidget);

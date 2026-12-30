@@ -7,14 +7,17 @@ export const MAX_COMMENT_LENGTH = 180;
 /// contacto antes de tiempo). Politica: por defecto NO se bloquea.
 export const BLOCK_CONTACT_INFO = false;
 
-/// Lista minima de terminos prohibidos (placeholder). Ampliar segun politica.
-/// En minusculas; se compara sobre el texto normalizado.
-const BANNED_TERMS: string[] = [
-  // insultos graves / amenazas / contenido sexual explicito no consentido
-  // (placeholders neutros; el equipo de T&S define la lista real)
-  "[[banned-term-1]]",
-  "[[banned-term-2]]",
+// Moderación inicial multilingüe. No sustituye a la revisión humana.
+const ABUSE = [
+  /\b(?:te voy a (?:matar|violar)|voy a matarte|voy a violarte|kill yourself|i will (?:kill|rape) you)\b/,
+  /\b(?:manda(?:me)? (?:desnudos|nudes) o|send nudes or|paga o publico)\b/,
+  /\b(?:muere de una vez|suicidate|go die|puta de mierda)\b/,
 ];
+export function unsafeText(raw: string): boolean {
+  const clear = raw.toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return ABUSE.some(rule => rule.test(clear));
+}
 
 const URL_RE = /(https?:\/\/|www\.)/i;
 const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/;
@@ -40,12 +43,7 @@ export function moderateComment(raw: unknown): ModerationResult {
   if (text.length > MAX_COMMENT_LENGTH) {
     return { status: "rejected", reason: "too_long", cleanText: text };
   }
-  const lower = text.toLowerCase();
-  for (const term of BANNED_TERMS) {
-    if (lower.includes(term)) {
-      return { status: "rejected", reason: "banned", cleanText: text };
-    }
-  }
+  if (unsafeText(text)) return {status: "rejected", reason: "banned", cleanText: text};
   if (BLOCK_CONTACT_INFO && (URL_RE.test(text) || EMAIL_RE.test(text) || PHONE_RE.test(text))) {
     return { status: "rejected", reason: "contact_info", cleanText: text };
   }

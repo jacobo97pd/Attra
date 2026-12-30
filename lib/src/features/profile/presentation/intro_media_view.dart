@@ -11,9 +11,11 @@ import '../domain/intro_media.dart';
 /// play/pausa + barra de progreso + duración. Autónomo (gestiona su propio
 /// AudioPlayer y lo libera en dispose).
 class IntroAudioPlayer extends StatefulWidget {
-  const IntroAudioPlayer({super.key, required this.audio, this.label});
+  const IntroAudioPlayer(
+      {super.key, required this.audio, this.label, this.compact = false});
 
   final IntroAudio audio;
+  final bool compact;
 
   /// Texto opcional encima (p. ej. "Audio de presentación").
   final String? label;
@@ -25,6 +27,7 @@ class IntroAudioPlayer extends StatefulWidget {
 class _IntroAudioPlayerState extends State<IntroAudioPlayer> {
   final AudioPlayer _player = AudioPlayer();
   bool _ready = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -42,7 +45,9 @@ class _IntroAudioPlayerState extends State<IntroAudioPlayer> {
         }
       });
       if (mounted) setState(() => _ready = true);
-    } catch (_) {/* sin sonido si falla la carga */}
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
   }
 
   @override
@@ -61,6 +66,80 @@ class _IntroAudioPlayerState extends State<IntroAudioPlayer> {
     final ThemeData theme = Theme.of(context);
     final Duration total = Duration(milliseconds: widget.audio.durationMs);
 
+    if (_failed) {
+      return TextButton.icon(
+          icon: const Icon(Icons.refresh),
+          label: const Text('Reintentar audio'),
+          onPressed: () {
+            setState(() => _failed = false);
+            _init();
+          });
+    }
+    if (widget.compact) {
+      return DecoratedBox(
+          decoration: BoxDecoration(
+              color: const Color(0xAA33323A),
+              border: Border.all(color: Colors.white38),
+              borderRadius: BorderRadius.circular(40)),
+          child: StreamBuilder<PlayerState>(
+              stream: _player.playerStateStream,
+              builder: (context, snap) {
+                final playing = snap.data?.playing ?? false;
+                return TextButton(
+                    style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 52),
+                        padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    onPressed: !_ready
+                        ? null
+                        : () => playing ? _player.pause() : _player.play(),
+                    child: Row(children: [
+                      Icon(playing ? Icons.pause : Icons.play_arrow,
+                          semanticLabel: playing ? 'Pausar' : 'Reproducir'),
+                      Expanded(
+                          child: StreamBuilder<Duration>(
+                              stream: _player.positionStream,
+                              builder: (context, pos) {
+                                final progress =
+                                    (pos.data?.inMilliseconds ?? 0) /
+                                        (total.inMilliseconds > 0
+                                            ? total.inMilliseconds
+                                            : 1);
+                                const heights = [
+                                  6,
+                                  12,
+                                  21,
+                                  28,
+                                  17,
+                                  7,
+                                  11,
+                                  18,
+                                  30,
+                                  21,
+                                  9,
+                                  15,
+                                  23,
+                                  12,
+                                  6
+                                ];
+                                return Row(children: [
+                                  for (int i = 0; i < heights.length; i++)
+                                    Expanded(
+                                        child: Center(
+                                            child: Container(
+                                                height: heights[i].toDouble(),
+                                                width: 2,
+                                                color: i / heights.length <
+                                                        progress
+                                                    ? const Color(0xFFB39FFF)
+                                                    : Colors.white))),
+                                ]);
+                              })),
+                      const SizedBox(width: 6),
+                      Flexible(child: FittedBox(child: Text(_fmt(total)))),
+                    ]));
+              }));
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(

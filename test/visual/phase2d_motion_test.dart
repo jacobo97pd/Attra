@@ -86,8 +86,8 @@ void main() {
       await _capture(tester, boundary, '$prefix-450');
       await tester.pump(const Duration(milliseconds: 550));
       await _capture(tester, boundary, '$prefix-end');
-      expect(find.text('Enviar mensaje'), findsOneWidget);
-      await tester.tap(find.text('Enviar mensaje'));
+      expect(find.text('Proponer llamada'), findsOneWidget);
+      await tester.tap(find.text('Proponer llamada'));
       // Callback occurs on activation, independently of the exit transition.
       expect(opened, 1);
       await tester.pump();
