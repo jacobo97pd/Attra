@@ -14,8 +14,8 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/legal_links_row.dart';
 import '../../../widgets/attra_violet.dart';
-import '../../../widgets/portrait_asset.dart';
 import '../../../widgets/attra_alive.dart';
+import 'login_video_background.dart';
 
 const Color _loginPaper = night;
 const Color _loginSurface = Color(0xFF242331);
@@ -274,7 +274,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Scaffold(
         backgroundColor: AppColors.black,
         resizeToAvoidBottomInset: true,
-        body: _WelcomePhoto(
+        body: LoginVideoBackground(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) =>
                 SingleChildScrollView(
@@ -633,41 +633,6 @@ class _Resize extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: child,
         );
-}
-
-class _WelcomePhoto extends StatelessWidget {
-  const _WelcomePhoto({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-        const ColoredBox(color: Color(0xff24223D)),
-        Image(
-          image: kIsWeb
-              ? const PortraitAsset('assets/images/welcome.jpg')
-              : const AssetImage('assets/images/welcome.jpg') as ImageProvider,
-          fit: BoxFit.cover,
-          alignment: const Alignment(0, -.62),
-          excludeFromSemantics: true,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-        ),
-        const DecoratedBox(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0, .23, .36, .57, .78, 1],
-          colors: [
-            Color(0x880E0D22),
-            Colors.transparent,
-            Colors.transparent,
-            Color(0xC70D0C13),
-            Color(0xFA0D0C13),
-            night
-          ],
-        ))),
-        child,
-      ]);
 }
 
 class _LoginBackButton extends StatelessWidget {

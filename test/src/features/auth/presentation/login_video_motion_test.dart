@@ -30,7 +30,7 @@ void main() {
     await tester.pumpWidget(_host(reduced));
     await tester.pumpAndSettle();
 
-    expect(video.asset, 'assets/login/attraloginvideoprueba.mp4');
+    expect(video.asset, 'assets/login/login.mp4');
     expect(video.playCalls, 0);
     expect(video.playing, isFalse);
     expect(find.text('Entrar en Attra'), findsOneWidget);

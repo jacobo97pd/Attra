@@ -4,24 +4,26 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../widgets/attra_backgrounds.dart';
+import '../../../widgets/attra_violet.dart';
 
 /// Fondo de vídeo en bucle infinito para la pantalla de login.
 ///
 /// - Ocupa TODA la pantalla (BoxFit.cover, sin barras negras).
 /// - Loop eterno, silenciado, autoarranque.
 /// - Capa de oscurecido encima para legibilidad del contenido.
-/// - Si el vídeo no carga o la plataforma no lo soporta (web/desktop),
-///   cae con elegancia al degradado de marca (AttraGradientBackground).
+/// - Mientras carga, si falla o con Reduce Motion se ve [poster], que es el
+///   primer fotograma del vídeo: así el arranque no da ningún salto.
 class LoginVideoBackground extends StatefulWidget {
   const LoginVideoBackground({
     super.key,
     required this.child,
-    this.asset = 'assets/login/attraloginvideoprueba.mp4',
+    this.asset = 'assets/login/login.mp4',
+    this.poster = 'assets/login/login_poster.jpg',
   });
 
   final Widget child;
   final String asset;
+  final String poster;
 
   @override
   State<LoginVideoBackground> createState() => _LoginVideoBackgroundState();
@@ -83,13 +85,17 @@ class _LoginVideoBackgroundState extends State<LoginVideoBackground>
 
   Future<void> _initVideo() async {
     // En algunas plataformas de escritorio video_player no está soportado;
-    // dejamos el fallback al degradado.
+    // se queda el primer fotograma.
     final VideoPlayerController controller = VideoPlayerController.asset(
       widget.asset,
       // La reproducción de este fondo la gobierna este State: el observador
       // interno del plugin podría reanudarla al volver a primer plano aunque
       // Reduce Motion se haya activado mientras la app estaba en segundo plano.
-      videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
+      // mixWithOthers: abrir la app no debe cortar la música del móvil.
+      videoPlayerOptions: VideoPlayerOptions(
+        allowBackgroundPlayback: true,
+        mixWithOthers: true,
+      ),
     );
     _controller = controller;
     try {
@@ -162,7 +168,15 @@ class _LoginVideoBackgroundState extends State<LoginVideoBackground>
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        // 1) Capa de fondo: vídeo a pantalla completa o degradado de fallback.
+        // 1) El primer fotograma queda siempre debajo: se ve mientras carga o si
+        // falla, y tapa el instante en que el vídeo aún no ha pintado nada.
+        Image.asset(
+          widget.poster,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          errorBuilder: (_, __, ___) =>
+              const ColoredBox(color: Color(0xff24223D)),
+        ),
         if (_ready && controller != null && !_failed)
           // FittedBox + SizedBox con el tamaño nativo del vídeo => BoxFit.cover
           // exacto, sin deformar y sin franjas negras.
@@ -174,29 +188,28 @@ class _LoginVideoBackgroundState extends State<LoginVideoBackground>
               height: controller.value.size.height,
               child: VideoPlayer(controller),
             ),
-          )
-        else
-          // Fallback (carga/sin soporte): degradado de marca para que la
-          // pantalla nunca quede en blanco ni con un parpadeo brusco.
-          const AttraGradientBackground(child: SizedBox.expand()),
+          ),
 
-        // 2) Oscurecido + viñeteado para legibilidad del formulario.
+        // 2) Oscurecido: arriba para el logo y abajo para el formulario.
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
+              stops: <double>[0, .23, .36, .57, .78, 1],
               colors: <Color>[
-                Color(0xCC0C0D10), // arriba: 80% negro
-                Color(0x990C0D10), // centro: ~60%
-                Color(0xE60C0D10), // abajo: 90% (zona de botones)
+                Color(0xB30E0D22),
+                Color(0x1A0E0D22),
+                Color(0x1A0E0D22),
+                Color(0xC70D0C13),
+                Color(0xFA0D0C13),
+                night,
               ],
-              stops: <double>[0.0, 0.45, 1.0],
             ),
           ),
         ),
 
-        // 4) Contenido del login.
+        // 3) Contenido del login.
         widget.child,
       ],
     );
