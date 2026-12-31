@@ -22,7 +22,7 @@ const List<_TutorialPage> _pages = <_TutorialPage>[
     piece: MercuryPiece.marca,
     title: 'Bienvenido a Attra',
     body:
-        'Aquí no coleccionas matches. Conoces personas. Descubrir, hacer match, verificarte y hablar son gratis. Más adelante podríamos ofrecer Premium con funciones opcionales.',
+        'Aquí no coleccionas matches. Conoces personas. Descubrir, hacer match, verificarte y hablar son gratis.',
   ),
   _TutorialPage(
     piece: MercuryPiece.atraccion,

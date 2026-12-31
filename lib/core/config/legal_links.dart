@@ -20,7 +20,7 @@ class LegalLinks {
 
   /// Versión de las condiciones aceptadas en el login. Se guarda en
   /// `users/{uid}/consentRecords`. Súbela al publicar nuevas condiciones.
-  static const String termsVersion = '2026-09-13';
+  static const String termsVersion = '2026-12-31';
 
   /// Condiciones de uso del servicio y normas de la comunidad.
   /// Incluye la cláusula de tolerancia cero con contenido ofensivo y usuarios

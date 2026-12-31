@@ -1156,9 +1156,7 @@ export const filterCandidates = onCall({ region: REGION }, async request => {
       ids.some(id => typeof id !== "string" || !id || id.includes("/") || id.length > 128)) {
     throw new HttpsError("invalid-argument", "Lote no válido.");
   }
-  if (!isPaidActive((await col.entitlements.doc(uid).get()).data())) {
-    throw new HttpsError("permission-denied", "El filtro requiere Plus.");
-  }
+  // Gratis en el lanzamiento, como el resto de filtros de la app.
   const prefs = asMap(request.data?.preferences);
   const keys = Object.keys(prefs);
   if (!keys.length || keys.some(k => !detailKeys.has(k) ||

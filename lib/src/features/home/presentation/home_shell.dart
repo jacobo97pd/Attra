@@ -1,3 +1,4 @@
+import 'package:attra/core/config/launch_config.dart';
 import '../../calls/call_service.dart';
 import '../../calls/calls_inbox.dart';
 import '../../../widgets/attra_violet.dart';
@@ -641,14 +642,15 @@ class _HomeShellState extends State<HomeShell> {
           reloadToken: _feedReloadToken,
           visualSearchToken: _visualSearchToken,
           storyService: widget.storyService,
-          isPlus: _entitlementController?.isPlusActive ?? false,
+          // Todos los filtros son gratis en el lanzamiento.
+          isPlus: freeLaunch || (_entitlementController?.isPlusActive ?? false),
           canRewind: true,
           rewindUnlimited: true,
           onOpenUpgrade: _openPaywall,
           aiVisualService: widget.aiVisualService,
-          canUseVisualMatch:
+          canUseVisualMatch: !freeLaunch &&
               (_entitlementController?.canUseAiVisualMatching ?? false) &&
-                  (widget.user?.aiVisualConsent ?? false),
+              (widget.user?.aiVisualConsent ?? false),
           canSeeLikedMe: true,
           metrics: widget.feedMetricsService,
           boostService: widget.boostService,
@@ -666,7 +668,13 @@ class _HomeShellState extends State<HomeShell> {
           // (ver EntitlementController.isFirstLoadPending).
           entitlementsLoading:
               _entitlementController?.isFirstLoadPending ?? false,
-          onOpenTravel: _openTravelSheet,
+          // Viajar sigue siendo de quien ya tiene plan: a los demás no se les
+          // enseña un botón que no pueden usar.
+          onOpenTravel: freeLaunch &&
+                  !TravelScope.planKeepsTravel(
+                      _entitlementController?.entitlements)
+              ? null
+              : _openTravelSheet,
           onTravelExpired: _endExpiredTravel,
           // Ranking inteligente: señales server-side + config remota. Detrás del
           // flag `ranking_enabled` (default off hasta desplegar el backend).
@@ -779,7 +787,7 @@ class _HomeShellState extends State<HomeShell> {
       currentPlanLabel:
           (_entitlementController?.tier ?? SubscriptionTier.free).label,
       isProUser: isPro,
-      onOpenAiVisual: _openAiVisual,
+      onOpenAiVisual: freeLaunch ? null : _openAiVisual,
       // SafeDate: entrada al centro solo si el master switch remoto está ON y
       // hay servicio inyectado. OFF por defecto → invisible.
       onOpenBoostStore: null,

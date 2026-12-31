@@ -28,10 +28,6 @@ Future<void> showLaunchInfo(BuildContext context) => showModalBottomSheet<void>(
                   const Text(
                       'Descubrir, hacer match, verificar tu perfil y hablar por voz o vídeo son gratis. Tu teléfono se queda contigo.',
                       style: TextStyle(fontSize: 17)),
-                  const SizedBox(height: 16),
-                  const Text(
-                      'En el futuro podría haber un plan Premium con más búsquedas con IA, filtros, visibilidad y Super Likes. El pago nunca aumentará vuestra afinidad.',
-                      style: TextStyle(fontSize: 16)),
                   const SizedBox(height: 20),
                   FilledButton(
                       style: violetButton(),
