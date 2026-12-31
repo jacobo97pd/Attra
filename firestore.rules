@@ -404,21 +404,15 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow write: if false;
 
-      // Chat del grupo: SOLO miembros leen y crean sus propios mensajes.
-      // Editar/borrar no está permitido (moderación futura vía backend).
+      // Chat del grupo RETIRADO, como el privado: nadie escribe, tampoco desde
+      // versiones antiguas. Lo ya escrito se conserva y solo lo leen miembros.
       function groupMembers() {
         return get(/databases/$(database)/documents/friendGroups/$(groupId))
             .data.get('memberIds', []);
       }
       match /messages/{messageId} {
         allow read: if isSignedIn() && request.auth.uid in groupMembers();
-        allow create: if isSignedIn()
-            && request.auth.uid in groupMembers()
-            && request.resource.data.senderId == request.auth.uid
-            && request.resource.data.text is string
-            && request.resource.data.text.size() > 0
-            && request.resource.data.text.size() <= 2000;
-        allow update, delete: if false;
+        allow write: if false;
       }
     }
 

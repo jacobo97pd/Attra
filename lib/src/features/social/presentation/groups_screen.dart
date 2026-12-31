@@ -5,7 +5,6 @@ import '../../../theme/app_colors.dart';
 import '../../../widgets/attra_loader.dart';
 import '../../profile/data/profile_summary_repository.dart';
 import 'group_avatar.dart';
-import 'group_chat_screen.dart';
 import 'group_photo_picker.dart';
 import '../../profile/domain/profile_summary.dart';
 import '../data/friend_group_service.dart';
@@ -968,28 +967,6 @@ class _GroupDetailSheetState extends State<_GroupDetailSheet> {
                                   ?.copyWith(color: context.colors.textMuted))
                           : null),
                 ),
-              // Chat del grupo: disponible para miembros.
-              if (member) ...<Widget>[
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () =>
-                        Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => GroupChatScreen(
-                        groupId: g.id,
-                        groupName: g.name,
-                        groupPhotoUrl: g.photoUrl,
-                        currentUid: widget.uid,
-                        currentUserName: widget.userName,
-                        service: widget.service,
-                      ),
-                    )),
-                    icon: const Icon(Icons.forum_outlined),
-                    label: const Text('Abrir chat'),
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
               // Acción principal según mi relación con el grupo.
               if (admin)

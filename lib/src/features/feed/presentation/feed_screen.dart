@@ -2703,6 +2703,76 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Cabecera violeta: la MISMA en la ficha, al cargar, sin perfiles, con error
+  /// y con avisos. Antes solo la llevaba la ficha y los demás estados enseñaban
+  /// un instante la fila de filtros antigua al volver a la pestaña.
+  ///
+  /// [tools] son las acciones de la ficha (deshacer y seguridad). Con
+  /// [showBrand] en false solo salen ellas: la marca ya está arriba.
+  Widget _violetHeader({
+    Widget? tools,
+    bool showBrand = true,
+    bool onPhoto = true,
+  }) {
+    final String uid = widget.user?.uid ?? '';
+    final StoryService? stories = widget.storyService;
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 6, 14, 0),
+        child: LayoutBuilder(builder: (context, box) {
+          if (!showBrand) {
+            return Align(alignment: Alignment.centerRight, child: tools);
+          }
+          final title = Row(children: [
+            Expanded(
+                child: Semantics(
+              button: true,
+              label: 'Filtros rápidos',
+              child: GestureDetector(
+                onTap: () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (_) => SafeArea(
+                      child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: _filterBar(),
+                  )),
+                ),
+                child: VioletTitle('attra',
+                    size: 42,
+                    white: onPhoto ||
+                        Theme.of(context).brightness == Brightness.dark),
+              ),
+            )),
+            // Con el muro de historias no hay otra forma de publicar la tuya.
+            if (_storyWallActive && stories != null && uid.isNotEmpty)
+              MyStoryButton(currentUid: uid, storyService: stories),
+            ...widget.headerActions,
+            VioletCircle(Icons.tune_rounded, 'Filtros', _openFilters),
+          ]);
+          if (tools == null) return title;
+          // Reservar hueco para la marca incluso con notificaciones y directo.
+          if (box.maxWidth < 266 + 48 * widget.headerActions.length) {
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [title, const SizedBox(height: 4), tools]);
+          }
+          return Row(children: [
+            Expanded(child: title),
+            const SizedBox(width: 4),
+            tools,
+          ]);
+        }),
+      ),
+    );
+  }
+
+  /// Todavía no hay nada que enseñar: ni ficha, ni error, ni feed agotado.
+  bool get _showsSkeleton =>
+      _loading ||
+      !_storiesFlagResolved ||
+      (_storyWallActive && !_storiesLoaded);
+
   /// Ficha de perfil que se está leyendo ahora mismo, si la hay.
   SeedProfile? get _cardProfile {
     if (_loading || _error != null || _pendingAd || _storyWallActive) {
@@ -3240,22 +3310,29 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
       if (ai != null) _aiSearchBanner(ai),
       if (_showGroupsBanner) _groupsBanner(),
     ];
+    // La portada y su carga ocupan toda la pantalla y llevan la cabecera encima.
+    final bool headerInside = widget.violetCover &&
+        banners.isEmpty &&
+        (_showsSkeleton || _cardProfile != null);
     return Column(
       children: <Widget>[
-        if (!widget.violetCover || _cardProfile == null || banners.isNotEmpty)
+        if (!widget.violetCover)
           FeedTopBar(
             collapsed: chromeHidden,
             title: _cardProfile?.displayName ?? '',
             filters: _filterBar(),
+          )
+        else if (!headerInside)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _violetHeader(onPhoto: false),
           ),
         // La barra de arriba ya ha consumido la zona de estado: sin quitarla
         // aquí, el SafeArea de la ficha la volvía a sumar y dejaba un hueco.
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: !widget.violetCover ||
-                _cardProfile == null ||
-                banners.isNotEmpty,
+            removeTop: !headerInside,
             child: Column(
               children: <Widget>[
                 // Los avisos se pliegan con los filtros: al leer una ficha
@@ -3289,10 +3366,27 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
     // contestado tampoco se puede pintar: `_storyWallActive` es false hasta
     // entonces, así que si el pool ganaba la carrera se enseñaba la ficha
     // completa (bio, trabajo, estudios, altura, verificación, distancia).
-    if (_loading ||
-        !_storiesFlagResolved ||
-        (_storyWallActive && !_storiesLoaded)) {
-      return const AttraProfileCardSkeleton();
+    if (_showsSkeleton) {
+      if (!widget.violetCover) return const AttraProfileCardSkeleton();
+      return VioletCoverSkeleton(
+        header: _violetHeader(
+          showBrand: showHeader,
+          // Mismos botones, apagados: la cabecera no se mueve al llegar la ficha.
+          tools: const Row(mainAxisSize: MainAxisSize.min, children: [
+            AttraCircleIconButton(
+              tooltip: 'Deshacer',
+              onPressed: null,
+              icon: Icon(Icons.replay_rounded, color: Colors.white38, size: 22),
+            ),
+            SizedBox(width: 4),
+            AttraCircleIconButton(
+              tooltip: 'Reportar o bloquear',
+              onPressed: null,
+              icon: Icon(Icons.more_horiz, color: Colors.white38, size: 22),
+            ),
+          ]),
+        ),
+      );
     }
     if (_error != null) {
       return AttraEmptyState(
@@ -3380,60 +3474,18 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                 targetUid: profile.id),
             violetCover: widget.violetCover,
             callsOnly: _callsOnly,
-            header: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 6, 14, 0),
-                child: LayoutBuilder(builder: (context, box) {
-                  final tools = Row(mainAxisSize: MainAxisSize.min, children: [
-                    _RewindCardButton(
-                      state: _rewindState,
-                      busy: _rewinding,
-                      waiting: _sending > 0,
-                      onPressed: _onRewind,
-                    ),
-                    const SizedBox(width: 4),
-                    _SafetyCardButton(
-                        onPressed: () => _openSafetyMenu(profile)),
-                  ]);
-                  if (!showHeader) {
-                    return Align(
-                        alignment: Alignment.centerRight, child: tools);
-                  }
-                  final title = Row(children: [
-                    Expanded(
-                        child: Semantics(
-                      button: true,
-                      label: 'Filtros rápidos',
-                      child: GestureDetector(
-                        onTap: () => showModalBottomSheet<void>(
-                          context: context,
-                          builder: (_) => SafeArea(
-                              child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: _filterBar(),
-                          )),
-                        ),
-                        child:
-                            const VioletTitle('attra', size: 42, white: true),
-                      ),
-                    )),
-                    ...widget.headerActions,
-                    VioletCircle(Icons.tune_rounded, 'Filtros', _openFilters),
-                  ]);
-                  // Reservar hueco para la marca incluso con notificaciones y directo.
-                  if (box.maxWidth < 266 + 48 * widget.headerActions.length) {
-                    return Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [title, const SizedBox(height: 4), tools]);
-                  }
-                  return Row(children: [
-                    Expanded(child: title),
-                    const SizedBox(width: 4),
-                    tools,
-                  ]);
-                }),
-              ),
+            header: _violetHeader(
+              showBrand: showHeader,
+              tools: Row(mainAxisSize: MainAxisSize.min, children: [
+                _RewindCardButton(
+                  state: _rewindState,
+                  busy: _rewinding,
+                  waiting: _sending > 0,
+                  onPressed: _onRewind,
+                ),
+                const SizedBox(width: 4),
+                _SafetyCardButton(onPressed: () => _openSafetyMenu(profile)),
+              ]),
             ),
             profile: profile,
             likedMe: likedMe,

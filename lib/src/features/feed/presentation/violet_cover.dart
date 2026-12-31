@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../theme/app_theme.dart';
+import '../../../widgets/attra_states.dart';
 import '../../../widgets/attra_violet.dart';
 import '../../profile/domain/profile_state.dart';
 import '../../profile/presentation/intro_media_view.dart';
@@ -360,4 +362,70 @@ class _VioletCoverState extends State<VioletCover> {
                       )))),
           Positioned(left: 0, right: 0, top: 0, child: widget.header),
         ]);
+}
+
+/// La portada mientras llega: mismo encuadre, misma cabecera y los bloques donde
+/// irán el nombre y los botones, para que al cargar no se mueva nada.
+class VioletCoverSkeleton extends StatelessWidget {
+  const VioletCoverSkeleton({super.key, required this.header});
+
+  final Widget header;
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        Semantics(
+          label: 'Cargando perfiles',
+          liveRegion: true,
+          child: ExcludeSemantics(
+            // La portada es oscura también con el tema claro.
+            child: Theme(
+              data: AppTheme.dark,
+              child: const Stack(fit: StackFit.expand, children: [
+                AttraSkeleton(height: double.infinity, radius: 0),
+                DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [
+                      0,
+                      .28,
+                      .5,
+                      1
+                    ],
+                            colors: [
+                      Color(0x8B000008),
+                      Colors.transparent,
+                      Colors.transparent,
+                      Color(0xFA09080D)
+                    ]))),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AttraSkeleton(width: 190, height: 32, radius: 12),
+                          SizedBox(height: 14),
+                          AttraSkeleton(width: 130, height: 16),
+                          SizedBox(height: 28),
+                          Row(children: [
+                            AttraSkeleton(width: 58, height: 58, radius: 29),
+                            SizedBox(width: 10),
+                            Expanded(
+                                child: AttraSkeleton(height: 56, radius: 28)),
+                            SizedBox(width: 10),
+                            AttraSkeleton(width: 58, height: 58, radius: 29),
+                          ]),
+                        ]),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        Positioned(left: 0, right: 0, top: 0, child: header),
+      ]);
 }
